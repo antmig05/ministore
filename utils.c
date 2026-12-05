@@ -42,3 +42,10 @@ int reg_control(const char* reg, const char* str){
     int ret = regexec(&regex, str, 0,NULL,0);
     return ret;
 }
+
+int check_port(int port){
+    if(port < 1 || port > MAX_PORT){
+        return -1;
+    }
+    return 0;
+}

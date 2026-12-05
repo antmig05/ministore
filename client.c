@@ -11,6 +11,12 @@ int main(int argc, char* argv[]){
     }
 
     coordinator_port = atoi(argv[1]);
+    if(check_port(coordinator_port) == -1){
+        perror("porta non valida");
+        exit(EXIT_FAILURE);
+    }
+    printf("Coordinator port: %d\n",coordinator_port);
+
     char* proto = argv[2];
     if(strcmp(proto,"list") != 0){
         if(argc < 5){
@@ -24,14 +30,17 @@ int main(int argc, char* argv[]){
         remote_name = NULL;
         local_file = NULL;
     }
-
+    
     int sc = socket(AF_INET,SOCK_STREAM,0);
     struct sockaddr_in sv_addr;
     memset(&sv_addr, 0, sizeof(sv_addr));
 
     sv_addr.sin_family = AF_INET;
     sv_addr.sin_port = htons(coordinator_port);
-    inet_pton(AF_INET,"127.0.0.1",&sv_addr.sin_addr);
+    if(inet_pton(AF_INET,"127.0.0.1",&sv_addr.sin_addr) == -1){
+        perror("Errore nella inet");
+        exit(EXIT_FAILURE);
+    }
 
     if(connect(sc, (struct sockaddr*)&sv_addr, sizeof(sv_addr)) == -1){
         perror("Errore nella connect");
@@ -39,6 +48,7 @@ int main(int argc, char* argv[]){
     }
 
     if(strcmp(proto,"put") == 0){
+        printf("Azione: %s\n",proto);
         struct stat info;
         if(stat(local_file,&info) == -1){
             perror("File non esistente");
@@ -51,6 +61,7 @@ int main(int argc, char* argv[]){
             exit(EXIT_FAILURE);
         }
 
+        printf("Local file: %s, size: %d\n",local_file,size_file);
         
         if(strlen(remote_name)>64 || strlen(remote_name) == 0){
             perror("Remote name non valido");
@@ -62,16 +73,10 @@ int main(int argc, char* argv[]){
             exit(EXIT_FAILURE);
         }
 
+        printf("Remote name: %s\n",remote_name);
 
         char file_s[1024];
         sprintf(file_s,"%d",size_file);
-        char buf[BUFFER_SIZE] = "";
-        strcat(buf,"PUT ");
-        strcat(buf,remote_name);
-        strcat(buf," ");
-        strcat(buf,file_s);
-        strcat(buf,"\0");
-        printf("stringa da mandare al coord: %s",buf);
         
         send_all(sc,"3",1);
         send_all(sc,"PUT",strlen("PUT\0"));
@@ -85,7 +90,6 @@ int main(int argc, char* argv[]){
         sprintf(size_file_s,"%ld",strlen(file_s));
         send_all(sc,size_file_s,strlen(size_file_s));
         send_all(sc,file_s,strlen(file_s));
-
 
     }else if(strcmp(proto,"get") == 0){
 
