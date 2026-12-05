@@ -10,10 +10,21 @@
 
 int main(int argc, char* argv[]){
     int coordinator_port;
-    char* remote_name,local_file;
+    char* remote_name;
+    char* local_file;
+
+    if(argc < 3){
+        perror("Argomenti mancanti");
+        exit(EXIT_FAILURE);
+    }
+
     coordinator_port = atoi(argv[1]);
     char* proto = argv[2];
     if(strcmp(proto,"list") != 0){
+        if(argc < 5){
+            perror("Argomenti mancanti");
+            exit(EXIT_FAILURE);
+        }
         remote_name = argv[3];
         local_file = argv[4];
     }
@@ -21,7 +32,7 @@ int main(int argc, char* argv[]){
         remote_name = NULL;
         local_file = NULL;
     }
-/*
+
     int sc = socket(AF_INET,SOCK_STREAM,0);
     struct sockaddr_in sv_addr;
     memset(&sv_addr, 0, sizeof(sv_addr));
@@ -34,7 +45,7 @@ int main(int argc, char* argv[]){
         perror("Errore nella connect");
         exit(EXIT_FAILURE);
     }
-*/
+
     if(strcmp(proto,"put") == 0){
         struct stat info;
         if(stat(remote_name,&info) == -1){
@@ -53,7 +64,7 @@ int main(int argc, char* argv[]){
         strcat(buf,"\0");
         printf("stringa da mandare al coord: %s",buf);
         
-        //send_all(sc,buf,sizeof(buf));
+        send_all(sc,buf,sizeof(buf));
 
     }else if(strcmp(proto,"get") == 0){
 
