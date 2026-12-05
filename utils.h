@@ -1,6 +1,20 @@
+#include <stddef.h>
+#include <sys/types.h>
+#include <regex.h>
+#include <stdio.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #define BUFFER_SIZE 4096
 #define MAX_FILE_SIZE 10485760
 
 ssize_t send_all(int sd, const void* buf, size_t len);
 
 ssize_t recv_all(int sd, void* buf, size_t len);
+
+int reg_control(const char* reg,const char* str);

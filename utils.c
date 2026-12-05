@@ -1,8 +1,10 @@
 #include "utils.h"
 #include <stdio.h>
 #include <sys/socket.h>
+#include <stddef.h>
 #include <netinet/in.h>
 #include <stdlib.h>
+
 
 ssize_t send_all(int sd, const void* buf, size_t len){
     size_t sent = 0;
@@ -28,4 +30,15 @@ ssize_t recv_all(int sd, void* buf, size_t len){
         got += n;
     }
     return got;
+}
+
+int reg_control(const char* reg, const char* str){
+    regex_t regex;
+    if(regcomp(&regex,reg,0) != 0){
+        perror("Regex non creata");
+        exit(EXIT_FAILURE);
+    }
+
+    int ret = regexec(&regex, str, 0,NULL,0);
+    return ret;
 }

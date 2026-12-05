@@ -2,14 +2,14 @@ CC = gcc
 
 all: storage coordinator client
 
-storage: storage.c
-	$(CC) -Wall storage.c -o storage
+storage: storage.c utils.c
+	$(CC) -Wall storage.c utils.c -o storage
 
-coordinator: coordinator.c
-	$(CC) -Wall coordinator.c -o coordinator
+coordinator: coordinator.c utils.c
+	$(CC) -Wall coordinator.c utils.c -o coordinator
 
-client: client.c
-	$(CC) -Wall client.c -o client
+client: client.c utils.c 
+	$(CC) -Wall client.c utils.c -o client
 
 clean:
 	rm -f storage coordinator client
