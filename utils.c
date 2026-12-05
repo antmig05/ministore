@@ -1,0 +1,31 @@
+#include "utils.h"
+#include <stdio.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <stdlib.h>
+
+ssize_t send_all(int sd, const void* buf, size_t len){
+    size_t sent = 0;
+    while(sent < len){
+        ssize_t n = send(sd, (const char*)buf + sent, len-sent, 0);
+        if(n <= 0){
+            perror("errore nella send");
+            exit(EXIT_FAILURE);
+        }
+        sent += n;
+    }
+    return sent;
+}
+
+ssize_t recv_all(int sd, void* buf, size_t len){
+    size_t got = 0;
+    while(got < len){
+        ssize_t n = recv(sd, (char*)buf + got, len-got, 0);
+        if(n < 0){
+            perror("errore nella send");
+            exit(EXIT_FAILURE);
+        }
+        got += n;
+    }
+    return got;
+}
