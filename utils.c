@@ -34,7 +34,7 @@ ssize_t recv_all(int sd, void* buf, size_t len){
 
 int reg_control(const char* reg, const char* str){
     regex_t regex;
-    if(regcomp(&regex,reg,0) != 0){
+    if(regcomp(&regex,reg,REG_EXTENDED) != 0){
         perror("Regex non creata");
         exit(EXIT_FAILURE);
     }

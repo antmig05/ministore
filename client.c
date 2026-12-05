@@ -57,7 +57,7 @@ int main(int argc, char* argv[]){
             exit(EXIT_FAILURE);
         }
 
-        if(reg_control("[A-Za-z0-9._-]+", remote_name) != 0 || reg_control("*.part", remote_name)){
+        if(reg_control("[A-Za-z0-9._-]+", remote_name) != 0  || reg_control("\\.part$", remote_name) == 0){
             perror("Controllo sulla regex fallito");
             exit(EXIT_FAILURE);
         }
