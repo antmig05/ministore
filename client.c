@@ -53,6 +53,10 @@ int main(int argc, char* argv[]){
             exit(EXIT_FAILURE);
         }
         int size_file = info.st_size;
+        if(size_file < 0 || size_file > MAX_FILE_SIZE){
+            perror("Dimensione errata del file");
+            exit(EXIT_FAILURE);
+        }
 
         char file_s[1024];
         sprintf(file_s,"%d",size_file);
