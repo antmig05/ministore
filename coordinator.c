@@ -1,4 +1,5 @@
 #include "utils.h"
+#include <stdio.h>
 
 int main(int argc, char* argv[]){
     int coordinator_port;
@@ -29,15 +30,37 @@ int main(int argc, char* argv[]){
         exit(EXIT_FAILURE);
     }
 
-    socklen_t length = sizeof(cl_addr);
-    int new_sd = accept(sd,(struct sockaddr*)&cl_addr,&length);
+    while (1){
 
-    char control[MAX_CONTROL];
+        socklen_t length = sizeof(cl_addr);
+        int new_sd = accept(sd,(struct sockaddr*)&cl_addr,&length);
 
-    int rec = recv_control(new_sd, control);
-    control[rec] = '\0';
+        char control[BUFFER_SIZE], residuo[BUFFER_SIZE];
 
-    printf("Ricevuto dal client: %s",control);
+        int rec = recv_control(new_sd, control);
 
-    exit(0);
+        int find = -1, len = 0,j = 0;
+        for(int i=0;i<rec;i++){
+            if(len != 0){
+                printf("%c",control[i]);
+                residuo[j] = control[i];
+                j++;
+                continue;
+            }
+            if(control[i] == '\n'){
+                find = 1;
+                len = i;
+                printf("%d\n",len);
+            }
+            
+        }
+        residuo[j] = '\0';
+
+        control[len+1] = '\0'; 
+
+        printf("Ricevuto dal client: %s",control);
+        printf("Buffer in piu: %s\n",residuo);
+
+
+    }
 }

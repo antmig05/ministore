@@ -42,12 +42,7 @@ ssize_t send_control(int sd, const void* buf, size_t len){
         }
         sent += n;
     }    
-    int ret = send(sd, "\n", 1, 0);
-    if(ret == -1){
-        perror("errore nella send");
-        exit(EXIT_FAILURE);
-    }
-    return sent + ret;
+    return sent;
 }
 
 ssize_t recv_control(int sd, void* buf){
