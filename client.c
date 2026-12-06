@@ -82,16 +82,15 @@ int main(int argc, char* argv[]){
 
         printf("Remote name: %s\n",remote_name);
 
-        char buf[MAX_CONTROL] = "";
-        strcat(buf, "PUT ");
-        strcat(buf, remote_name);
-        strcat(buf," ");
-        char str_size_file[23] = "";
-        sprintf(str_size_file,"%d",size_file);
-        strcat(buf, str_size_file);
-        strcat(buf, "\n");
+        char buf[MAX_CONTROL];
+
+        snprintf(buf, MAX_CONTROL, "PUT %s %d \n",remote_name, size_file);
         send_control(sc, buf, strlen(buf));
         
+
+        char  mess_control[BUFFER_SIZE];
+        recv_control(sc, mess_control);
+
 
     }else if(strcmp(proto,"get") == 0){
 
