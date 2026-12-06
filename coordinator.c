@@ -1,24 +1,61 @@
 #include "utils.h"
 
+//STRUCT PER CONNESSIONI ATTIVE
+typedef struct {
+    int fd;
+    int type;
+    int storage_id;
+    char buf[MAX_CONTROL + 1];
+    size_t len;
+}Connessione;
+//STRUCT PER STORAGE ATTIVI
+typedef struct {
+    int active;
+    int id;
+    int port;
+    int fd;
+}Storage;
+//STRUCT PER I FILE ATTIVI
+typedef struct{
+    int active;
+    char name[65];
+    size_t size;
+    int storage_id;
+}File;
+
+
 int main(int argc, char* argv[]){
+
+    Connessione conn[MAX_CONN];
+    Storage sorages[MAX_STORAGE];
+    File files[MAX_FILE]; 
+
     int coordinator_port;
-    if(argc < 2){
-        perror("Argomenti mancanti");
+    if(argc != 2){
+        fprintf(stderr,"Argomenti mancanti");
         exit(EXIT_FAILURE);
     }
 
     coordinator_port = atoi(argv[1]);
 
-    struct sockaddr_in sv_addr,cl_addr;
-    memset(&sv_addr,0,sizeof(sv_addr));
-    int sd = socket(AF_INET,SOCK_STREAM,0);
-    sv_addr.sin_family = AF_INET;
-    sv_addr.sin_port = htons(coordinator_port);
-    if(inet_pton(AF_INET,LOCALHOST,&sv_addr.sin_addr) == -1){
-        perror("Errore nella inet");
+    if(coordinator_port <= 0 || coordinator_port > MAX_PORT){
+        fprintf(stderr,"Numero di porta non valida\n");
         exit(EXIT_FAILURE);
     }
 
+    struct sockaddr_in sv_addr,cl_addr;
+    memset(&sv_addr,0,sizeof(sv_addr));
+    int sd = socket(AF_INET,SOCK_STREAM,0);
+    if (sd == -1) {
+        perror("Errore nella socket");
+        exit(EXIT_FAILURE);
+    }
+    sv_addr.sin_family = AF_INET;
+    sv_addr.sin_port = htons(coordinator_port);
+    if(inet_pton(AF_INET,LOCALHOST,&sv_addr.sin_addr) <= 0){
+        perror("Errore nella inet");
+        exit(EXIT_FAILURE);
+    }
     if(bind(sd,(struct sockaddr*)&sv_addr,sizeof(sv_addr)) == -1){
         perror("Errore nella bind");
         exit(EXIT_FAILURE);
@@ -33,47 +70,6 @@ int main(int argc, char* argv[]){
 
         socklen_t length = sizeof(cl_addr);
         int new_sd = accept(sd,(struct sockaddr*)&cl_addr,&length);
-
-        char control[BUFFER_SIZE], residuo[BUFFER_SIZE];
-
-        int rec = recv_control(new_sd, control);
-
-        int len = 0,j = 0;
-        for(int i=0;i<rec;i++){
-            if(len != 0){
-                residuo[j] = control[i];
-                j++;
-                continue;
-            }
-            if(control[i] == '\n'){
-                len = i;
-            }
-        }
-        residuo[j] = '\0';
-
-        control[len+1] = '\0'; 
-
-        printf("Ricevuto dal client: %s. Con residuo: %s",control,residuo);
-
-        char* proto;
-
-        proto = strtok(control, " ");
-        printf("%s \n", proto);
-
-        char* split = strtok(NULL, " ");
-        int num_arg = 1;
-        for(int i=0; split != NULL; i++){
-            split = strtok(NULL," ");
-            num_arg++;
-        }
-        printf("%d\n", num_arg);
-
-        if(strcmp(proto, "PUT") == 0){
-            if(num_arg != 3){
-                send_bad_request(new_sd);
-            }
-
-        }
 
 
     }

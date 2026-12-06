@@ -57,7 +57,7 @@ ssize_t recv_control(int sd, void* buf){
             perror("errore nella send");
             exit(EXIT_FAILURE);
         }
-        for(int i = got; i< got + n; i++){
+        for(size_t i = got; i< got + n; i++){
             if(p[i] == '\n'){
                 return got + n;
             }

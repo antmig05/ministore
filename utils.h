@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <errno.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -16,6 +17,12 @@
 #define MAX_PORT 65535
 #define LOCALHOST "127.0.0.1"
 #define MAX_CONTROL 512
+
+#define MAX_STORAGE 16
+#define MAX_FILE 1024
+#define MAX_CONN 64
+
+
 
 
 
