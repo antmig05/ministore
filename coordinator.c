@@ -62,10 +62,17 @@ int main(int argc, char* argv[]){
         printf("%s \n", proto);
 
         char* split = strtok(NULL, " ");
-        int num_arg = 0;
+        int num_arg = 1;
         for(int i=0; split != NULL; i++){
             split = strtok(NULL," ");
             num_arg++;
+        }
+        printf("%d\n", num_arg);
+
+        if(strcmp(proto, "PUT") == 0){
+            if(num_arg != 3){
+                send_bad_request(new_sd);
+            }
         }
 
 

@@ -84,12 +84,14 @@ int main(int argc, char* argv[]){
 
         char buf[MAX_CONTROL];
 
-        snprintf(buf, MAX_CONTROL, "PUT %s %d\n",remote_name, size_file);
+        snprintf(buf, MAX_CONTROL, "PUT %s ciao %d\n",remote_name, size_file);
         send_control(sc, buf, strlen(buf));
         
 
         char  mess_control[BUFFER_SIZE];
-        //recv_control(sc, mess_control);
+        int rec = recv_control(sc, mess_control);
+        mess_control[rec] = '\0';
+        printf("Ricevuto dal coord: %s",mess_control);
 
 
     }else if(strcmp(proto,"get") == 0){
