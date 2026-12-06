@@ -56,7 +56,18 @@ int main(int argc, char* argv[]){
 
         printf("Ricevuto dal client: %s",control);
 
-        
+        char* proto, *remote_name, *size;
+
+        proto = strtok(control, " ");
+        printf("%s \n", proto);
+
+        char* split = strtok(NULL, " ");
+        int num_arg = 0;
+        for(int i=0; split != NULL; i++){
+            split = strtok(NULL," ");
+            num_arg++;
+        }
+
 
     }
 }
