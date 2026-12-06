@@ -32,6 +32,40 @@ ssize_t recv_all(int sd, void* buf, size_t len){
     return got;
 }
 
+ssize_t send_control(int sd, const void* buf, size_t len){
+    size_t sent = 0;
+    while(sent < len){
+        ssize_t n = send(sd, (const char*)buf + sent, len-sent, 0);
+        if(n <= 0){
+            perror("errore nella send");
+            exit(EXIT_FAILURE);
+        }
+        sent += n;
+    }    
+    int ret = send(sd, "\n", 1, 0);
+    if(ret == -1){
+        perror("errore nella send");
+        exit(EXIT_FAILURE);
+    }
+    return sent + ret;
+}
+
+ssize_t recv_control(int sd, void* buf){
+    size_t got = 0;
+    while(got < MAX_CONTROL){
+        ssize_t n = recv(sd, (char*)buf + got, MAX_CONTROL-got, 0);
+        if(n == 0){
+            break;
+        }
+        if(n < 0){
+            perror("errore nella send");
+            exit(EXIT_FAILURE);
+        }
+        got += n;
+    }
+    return got;
+}
+
 int reg_control(const char* reg, const char* str){
     regex_t regex;
     if(regcomp(&regex,reg,REG_EXTENDED) != 0){

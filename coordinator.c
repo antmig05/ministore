@@ -14,7 +14,7 @@ int main(int argc, char* argv[]){
     int sd = socket(AF_INET,SOCK_STREAM,0);
     sv_addr.sin_family = AF_INET;
     sv_addr.sin_port = htons(coordinator_port);
-    if(inet_pton(AF_INET,"127.0.0.1",&sv_addr.sin_addr) == -1){
+    if(inet_pton(AF_INET,LOCALHOST,&sv_addr.sin_addr) == -1){
         perror("Errore nella inet");
         exit(EXIT_FAILURE);
     }
@@ -32,22 +32,12 @@ int main(int argc, char* argv[]){
     socklen_t length = sizeof(cl_addr);
     int new_sd = accept(sd,(struct sockaddr*)&cl_addr,&length);
 
-    char dim_proto[BUFFER_SIZE],dim_remote[BUFFER_SIZE],dim_file[BUFFER_SIZE];
-    char proto[BUFFER_SIZE],remote[BUFFER_SIZE],file[BUFFER_SIZE];
-    recv_all(new_sd,dim_proto,1);
-    recv_all(new_sd,proto,atoi(dim_proto));
+    char control[MAX_CONTROL];
 
-    proto[atoi(dim_proto)] = '\0';
+    int rec = recv_control(new_sd, control);
+    control[rec] = '\0';
 
-    recv_all(new_sd,dim_remote,1);
-    recv_all(new_sd,remote,atoi(dim_remote));
-    remote[atoi(dim_remote)] = '\0';
-
-    recv_all(new_sd,dim_file,1);
-    recv_all(new_sd,file,atoi(dim_file));
-    file[atoi(dim_file)] = '\0';
-
-    printf("Ricevuto dal client: %s %s %s\n",proto,remote,file);
+    printf("Ricevuto dal client: %s",control);
 
     exit(0);
 }

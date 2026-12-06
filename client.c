@@ -1,5 +1,20 @@
 #include "utils.h"
 
+void parse_remote(const char* remote){
+     if(strlen(remote)>64 || strlen(remote) == 0){
+        perror("Remote name non valido");
+        exit(EXIT_FAILURE);
+    }
+
+    if(reg_control("[A-Za-z0-9._-]+", remote) != 0  || reg_control("\\.part$", remote) == 0){
+        perror("Controllo sulla regex fallito");
+        exit(EXIT_FAILURE);
+    }
+}
+
+
+
+
 int main(int argc, char* argv[]){
     int coordinator_port;
     char* remote_name;
@@ -37,7 +52,7 @@ int main(int argc, char* argv[]){
 
     sv_addr.sin_family = AF_INET;
     sv_addr.sin_port = htons(coordinator_port);
-    if(inet_pton(AF_INET,"127.0.0.1",&sv_addr.sin_addr) == -1){
+    if(inet_pton(AF_INET,LOCALHOST,&sv_addr.sin_addr) == -1){
         perror("Errore nella inet");
         exit(EXIT_FAILURE);
     }
@@ -63,33 +78,18 @@ int main(int argc, char* argv[]){
 
         printf("Local file: %s, size: %d\n",local_file,size_file);
         
-        if(strlen(remote_name)>64 || strlen(remote_name) == 0){
-            perror("Remote name non valido");
-            exit(EXIT_FAILURE);
-        }
-
-        if(reg_control("[A-Za-z0-9._-]+", remote_name) != 0  || reg_control("\\.part$", remote_name) == 0){
-            perror("Controllo sulla regex fallito");
-            exit(EXIT_FAILURE);
-        }
+        parse_remote(remote_name);
 
         printf("Remote name: %s\n",remote_name);
 
-        char file_s[1024];
-        sprintf(file_s,"%d",size_file);
-        
-        send_all(sc,"3",1);
-        send_all(sc,"PUT",strlen("PUT\0"));
-        
-        char size_remote_name[1024];
-        sprintf(size_remote_name,"%ld",strlen(remote_name));
-        send_all(sc,size_remote_name,strlen(size_remote_name));
-        send_all(sc,remote_name,strlen(remote_name));
-        
-        char size_file_s[1024];
-        sprintf(size_file_s,"%ld",strlen(file_s));
-        send_all(sc,size_file_s,strlen(size_file_s));
-        send_all(sc,file_s,strlen(file_s));
+        char buf[MAX_CONTROL] = "";
+        strcat(buf, "PUT ");
+        strcat(buf, remote_name);
+        strcat(buf," ");
+        char str_size_file[23] = "";
+        sprintf(str_size_file,"%d",size_file);
+        strcat(buf, str_size_file);
+        send_control(sc, buf, strlen(buf));
 
     }else if(strcmp(proto,"get") == 0){
 
