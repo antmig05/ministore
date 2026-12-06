@@ -38,7 +38,7 @@ int main(int argc, char* argv[]){
 
         int rec = recv_control(new_sd, control);
 
-        int find = -1, len = 0,j = 0;
+        int len = 0,j = 0;
         for(int i=0;i<rec;i++){
             if(len != 0){
                 residuo[j] = control[i];
@@ -46,7 +46,6 @@ int main(int argc, char* argv[]){
                 continue;
             }
             if(control[i] == '\n'){
-                find = 1;
                 len = i;
             }
         }
@@ -54,9 +53,9 @@ int main(int argc, char* argv[]){
 
         control[len+1] = '\0'; 
 
-        printf("Ricevuto dal client: %s",control);
+        printf("Ricevuto dal client: %s. Con residuo: %s",control,residuo);
 
-        char* proto, *remote_name, *size;
+        char* proto;
 
         proto = strtok(control, " ");
         printf("%s \n", proto);
@@ -73,6 +72,7 @@ int main(int argc, char* argv[]){
             if(num_arg != 3){
                 send_bad_request(new_sd);
             }
+
         }
 
 
