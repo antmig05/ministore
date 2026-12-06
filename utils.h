@@ -26,7 +26,7 @@
 #define CONN_CLIENT 2
 #define CONN_UNKNOWN 0
 
-static int next_storage_id = 1;
+//static int next_storage_id = 1;
 
 
 ssize_t send_all(int sd, const void* buf, size_t len);

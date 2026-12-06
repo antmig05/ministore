@@ -36,6 +36,23 @@ int add_conn(Connessione* conns, int sd){
     return -1;
 }
 
+
+int handle_message_control(Connessione* conn){
+    /*
+    operazioni in fila: faccio una recv di 512 byte - la lunghezza del buffer della connessione pieno, 
+    controllo se c'è un \n nel messaggio ricevuto, se non c'è do errore,
+    se c'è lo \n allora ho il messaggio, svuoto il buffer e riporto il contenuto dopo in cima,
+    capendo il comando so con chi ho a che fare quindi setto il tipo di connessione,
+
+    */
+    
+    int ret = recv_all(conn->fd,conn->buf, MAX_CONTROL - conn->len);
+    if(ret <= 0){
+        return -1;
+    }
+
+}
+
 int main(int argc, char* argv[]){
 
     Connessione conn[MAX_CONN];
@@ -105,7 +122,7 @@ int main(int argc, char* argv[]){
         }
 
         if(FD_ISSET(sd,&read_fds)){
-            socklen_t length = strlen(&cl_addr);
+            socklen_t length = sizeof(&cl_addr);
             int new_sd = accept(sd, (struct sockaddr*)&cl_addr,&length);
             if(new_sd >= 0){
                 if(add_conn(conn, new_sd) == 0){
@@ -117,6 +134,12 @@ int main(int argc, char* argv[]){
             }
         }
 
+        for(int i=0;i<MAX_CONN;i++){
+            int fd = conn[i].fd;
+            if(fd < 0 || !FD_ISSET(fd,&read_fds)) continue;
+
+            //handle_message
+        }
        
 
     }
