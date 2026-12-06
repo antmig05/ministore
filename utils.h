@@ -22,8 +22,11 @@
 #define MAX_FILE 1024
 #define MAX_CONN 64
 
+#define CONN_STORAGE 1
+#define CONN_CLIENT 2
+#define CONN_UNKNOWN 0
 
-
+static int next_storage_id = 1;
 
 
 ssize_t send_all(int sd, const void* buf, size_t len);

@@ -24,11 +24,34 @@ typedef struct{
 }File;
 
 
+int add_conn(Connessione* conns, int sd){
+    for(int i=0;i<MAX_CONN;i++){
+        if(conns[i].fd == -1){
+            conns[i].fd = sd;
+            conns[i].type = CONN_UNKNOWN;
+            conns[i].len = 0;
+            return 0;
+        }
+    }
+    return -1;
+}
+
 int main(int argc, char* argv[]){
 
     Connessione conn[MAX_CONN];
-    Storage sorages[MAX_STORAGE];
+    Storage storages[MAX_STORAGE];
     File files[MAX_FILE]; 
+
+    //init delle strutture
+    for(int i=0;i<MAX_CONN;i++){
+        conn[i].fd = -1;
+    }
+    for(int i=0;i<MAX_STORAGE;i++){
+        storages->active = 0;
+    }
+    for(int i=0;i<MAX_FILE;i++){
+        files->active = 0;
+    }
 
     int coordinator_port;
     if(argc != 2){
@@ -66,11 +89,38 @@ int main(int argc, char* argv[]){
         exit(EXIT_FAILURE);
     }
 
+    fd_set master_set, read_fds;
+    FD_ZERO(&master_set);
+    FD_SET(sd,&master_set);
+
+    int max_sd = sd;
+
     while (1){
 
-        socklen_t length = sizeof(cl_addr);
-        int new_sd = accept(sd,(struct sockaddr*)&cl_addr,&length);
+        read_fds = master_set;
 
+        if(select(max_sd+1, &read_fds, NULL, NULL, NULL) < 0){
+            perror("Select");
+            break;
+        }
+
+        if(FD_ISSET(sd,&read_fds)){
+            socklen_t length = strlen(&cl_addr);
+            int new_sd = accept(sd, (struct sockaddr*)&cl_addr,&length);
+            if(new_sd >= 0){
+                if(add_conn(conn, new_sd) == 0){
+                    FD_SET(new_sd, &master_set);
+                    if(new_sd > max_sd) max_sd = new_sd;
+                }else{
+                    close(new_sd);
+                }
+            }
+        }
+
+       
 
     }
+
+    close(sd);
+    exit(0);
 }
