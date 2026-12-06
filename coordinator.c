@@ -1,5 +1,4 @@
 #include "utils.h"
-#include <stdio.h>
 
 int main(int argc, char* argv[]){
     int coordinator_port;
@@ -42,7 +41,6 @@ int main(int argc, char* argv[]){
         int find = -1, len = 0,j = 0;
         for(int i=0;i<rec;i++){
             if(len != 0){
-                printf("%c",control[i]);
                 residuo[j] = control[i];
                 j++;
                 continue;
@@ -50,16 +48,13 @@ int main(int argc, char* argv[]){
             if(control[i] == '\n'){
                 find = 1;
                 len = i;
-                printf("%d\n",len);
             }
-            
         }
         residuo[j] = '\0';
 
         control[len+1] = '\0'; 
 
         printf("Ricevuto dal client: %s",control);
-        printf("Buffer in piu: %s\n",residuo);
 
 
     }

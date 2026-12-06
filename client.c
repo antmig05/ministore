@@ -90,8 +90,8 @@ int main(int argc, char* argv[]){
         sprintf(str_size_file,"%d",size_file);
         strcat(buf, str_size_file);
         strcat(buf, "\n");
-        strcat(buf," ciaoooo");
         send_control(sc, buf, strlen(buf));
+        
 
     }else if(strcmp(proto,"get") == 0){
 
