@@ -23,6 +23,12 @@ typedef struct{
     int storage_id;
 }File;
 
+//STRUTTURE VISIBILI IN coordinator.c MA INVISIBILI AGLI ALTRI FILE .c
+static Connessione conn[MAX_CONN];
+static Storage storages[MAX_STORAGE];
+static File files[MAX_FILES];
+static int next_storage_id = 1;
+
 
 int add_conn(Connessione* conns, int sd){
     for(int i=0;i<MAX_CONN;i++){
@@ -53,7 +59,61 @@ int set_connection(Connessione* c, char* comm){
     return -1;
 }
 
+int handle_put(Connessione* c, char* args[], int num_args){
+    if(num_args != 3){
+        return send_error(c->fd, "ERR BAD_REQUEST\n");
+    }
 
+    char* remote_name = args[1];
+
+    if(parse_remote_name(remote_name) == -1){
+        return send_error(c->fd, "ERR INVALID_NAME\n");
+    }
+
+    int size = atoi(args[2]);
+
+    if(size < 0 || size > MAX_FILE_SIZE){
+        return send_error(c->fd, "ERR INVALID_SIZE\n");
+    }
+
+    for(int i=0;i<MAX_FILES;i++){
+        if(files[i].active && strcmp(files[i].name,remote_name) == 0){
+            return send_error(c->fd, "ERR FILE_EXIST\n");
+        }
+    }
+
+    int storage_attivo = -1;
+    for(int i=0;i<MAX_STORAGE;i++){
+        if(storages[i].active){
+            storage_attivo = i;
+            break;
+        }
+    }
+    if(storage_attivo == -1){
+        return send_error(c->fd,"ERR NO_STORAGE\n");
+    }
+
+    char buf[MAX_CONTROL_LINE];
+    sprintf(buf, "STORE %d 127.0.0.1 %d\n", storages[storage_attivo].id, storages[storage_attivo].port);
+    int len = strlen(buf);
+    if(send_all(c->fd, buf, len) != len){
+        perror("errore nella send");
+        exit(EXIT_FAILURE);
+    }
+    return 0;
+}
+int handle_get(Connessione* c, char* args[], int num_args){
+    return 0;
+}
+int handle_list(Connessione* c, char* args[], int num_args){
+    return 0;
+}
+int handle_register(Connessione* c, char* args[], int num_args){
+    return 0;
+}
+int handle_stored(Connessione* c, char* args[], int num_args){
+    return 0;
+}
 
 int process_command(Connessione* c, char* command){
     char* tokens[5];
@@ -72,7 +132,7 @@ int process_command(Connessione* c, char* command){
             return handle_put(c, tokens, num_args);
         }else if(strcmp(tokens[0], "GET") == 0){
             return handle_get(c, tokens, num_args);
-        }else if(strcmp(tokens, "LIST") == 0){
+        }else if(strcmp(tokens[0], "LIST") == 0){
             return handle_list(c, tokens, num_args);
         }
     }else if(c->type == CONN_STORAGE){
@@ -133,10 +193,7 @@ int handle_message_control(Connessione* conn){
 }
 
 int main(int argc, char* argv[]){
-
-    Connessione conn[MAX_CONN];
-    Storage storages[MAX_STORAGE];
-    File files[MAX_FILE]; 
+ 
 
     //init delle strutture
     for(int i=0;i<MAX_CONN;i++){
@@ -145,7 +202,7 @@ int main(int argc, char* argv[]){
     for(int i=0;i<MAX_STORAGE;i++){
         storages->active = 0;
     }
-    for(int i=0;i<MAX_FILE;i++){
+    for(int i=0;i<MAX_FILES;i++){
         files->active = 0;
     }
 
@@ -220,6 +277,7 @@ int main(int argc, char* argv[]){
 
             if(handle_message_control(&conn[i]) < 0){
                 //chiudo la connessione, DEVO TOGLIERLO DAL FD_SET
+                FD_CLR(fd, &master_set);
             }
         }
        

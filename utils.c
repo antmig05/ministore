@@ -111,3 +111,20 @@ int split_command_line(char* command, char* tokens[], int max){
 
     return num_arg;
 }
+
+int parse_remote_name(const char* remote){
+
+    if(strcmp(remote, ".") == 0){
+        return -1;
+    }
+
+    if(reg_control("[A-Za-z0-9._-]+", remote)!= 0 || reg_control("\\.part$", remote) == 0 ){
+        return -1;
+    }
+
+    if(strstr(remote, "..") != NULL){
+        return -1;
+    }
+
+    return 0;
+}
