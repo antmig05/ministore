@@ -23,6 +23,9 @@ ssize_t recv_all(int sd, void* buf, size_t len){
     size_t got = 0;
     while(got < len){
         ssize_t n = recv(sd, (char*)buf + got, len-got, 0);
+        if(n == 0){
+            break;
+        }
         if(n < 0){
             perror("errore nella send");
             exit(EXIT_FAILURE);
@@ -48,8 +51,8 @@ ssize_t send_control(int sd, const void* buf, size_t len){
 ssize_t recv_control(int sd, void* buf){
     size_t got = 0;
     char* p = (char*)buf;
-    while(got < MAX_CONTROL){
-        ssize_t n = recv(sd, (char*)buf + got, MAX_CONTROL-got, 0);
+    while(got < MAX_CONTROL_LINE){
+        ssize_t n = recv(sd, (char*)buf + got, MAX_CONTROL_LINE-got, 0);
         if(n == 0){
             break;
         }
@@ -83,10 +86,4 @@ int check_port(int port){
         return -1;
     }
     return 0;
-}
-
-ssize_t send_bad_request(int sd){
-    const char buf[] = "ERR BAD_REQUEST\n";
-    int ret = send_all(sd,buf,strlen(buf));
-    return ret;
 }

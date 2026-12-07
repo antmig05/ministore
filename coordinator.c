@@ -5,7 +5,7 @@ typedef struct {
     int fd;
     int type;
     int storage_id;
-    char buf[MAX_CONTROL + 1];
+    char buf[MAX_CONTROL_LINE + 1];
     size_t len;
 }Connessione;
 //STRUCT PER STORAGE ATTIVI
@@ -37,6 +37,17 @@ int add_conn(Connessione* conns, int sd){
 }
 
 
+int send_error(int sd, const char* err){
+    send_all(sd,err, strlen(err));
+    return -1; //SEGNALO CHE È POSSIBILE CHIUDERE LA CONNESSIONE
+}
+
+
+int process_command(int fd, const char* command){
+    
+}
+
+
 int handle_message_control(Connessione* conn){
     /*
     operazioni in fila: faccio una recv di 512 byte - la lunghezza del buffer della connessione pieno, 
@@ -45,11 +56,36 @@ int handle_message_control(Connessione* conn){
     capendo il comando so con chi ho a che fare quindi setto il tipo di connessione,
 
     */
-    
-    int ret = recv_all(conn->fd,conn->buf, MAX_CONTROL - conn->len);
-    if(ret <= 0){
-        return -1;
+    ssize_t ret = recv(conn->fd,conn->buf + conn->len, MAX_CONTROL_LINE - conn->len, 0);
+    if(ret <= 0) return -1;
+    conn->len += (int)ret;
+
+    char* car;
+    while((car = memchr(conn->buf, '\n', conn->len)) != NULL){
+        ssize_t len_msg = (ssize_t)(car - conn->buf);
+
+        if(len_msg == 0 || conn->buf[len_msg-1] == '\r'){
+            return send_error(conn->fd, "ERR BAD_REQUEST\n");
+        }
+
+        //messaggio pulito
+        char line[len_msg+ 1 ];
+        memcpy(line, conn->buf, len_msg);
+        line[len_msg] = '\0';
+
+        memmove(conn->buf, (conn->buf + len_msg + 1), conn->len - (len_msg + 1));
+        conn->len -= len_msg + 1;
+
+        printf("Messaggio ricevuto: %s\n", line);
+
+        //process command
     }
+
+    if(conn->len == MAX_CONTROL_LINE){
+        return send_error(conn->fd, "ERR BAD_REQUEST\n");
+    }
+
+    return 0;
 
 }
 
@@ -128,6 +164,7 @@ int main(int argc, char* argv[]){
                 if(add_conn(conn, new_sd) == 0){
                     FD_SET(new_sd, &master_set);
                     if(new_sd > max_sd) max_sd = new_sd;
+                    printf("AGGIUNTA NUOVA CONNESSIONE\n");
                 }else{
                     close(new_sd);
                 }
@@ -138,7 +175,9 @@ int main(int argc, char* argv[]){
             int fd = conn[i].fd;
             if(fd < 0 || !FD_ISSET(fd,&read_fds)) continue;
 
-            //handle_message
+            if(handle_message_control(&conn[i]) < 0){
+                //chiudo la connessione, DEVO TOGLIERLO DAL FD_SET
+            }
         }
        
 

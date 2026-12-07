@@ -16,7 +16,7 @@
 #define MAX_FILE_SIZE 10485760
 #define MAX_PORT 65535
 #define LOCALHOST "127.0.0.1"
-#define MAX_CONTROL 512
+#define MAX_CONTROL_LINE 512
 
 #define MAX_STORAGE 16
 #define MAX_FILE 1024
@@ -44,5 +44,3 @@ ssize_t recv_payload(int sd, void* buf, size_t);
 int reg_control(const char* reg,const char* str);
 
 int check_port(int port);
-
-ssize_t send_bad_request(int sd);

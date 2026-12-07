@@ -82,9 +82,9 @@ int main(int argc, char* argv[]){
 
         printf("Remote name: %s\n",remote_name);
 
-        char buf[MAX_CONTROL];
+        char buf[MAX_CONTROL_LINE];
 
-        snprintf(buf, MAX_CONTROL, "PUT %s ciao %d\n",remote_name, size_file);
+        snprintf(buf, MAX_CONTROL_LINE, "PUT %s ciao %d\n",remote_name, size_file);
         send_control(sc, buf, strlen(buf));
         
 
