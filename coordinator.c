@@ -54,6 +54,7 @@ int set_connection(Connessione* c, char* comm){
 }
 
 
+
 int process_command(Connessione* c, char* command){
     char* tokens[5];
     
@@ -66,13 +67,25 @@ int process_command(Connessione* c, char* command){
         return send_error(c->fd,"ERR BAD_REQUEST\n");
     }
 
-    for(int i=0;i<num_args;i++){
-        printf("%s\n", tokens[i]);
+    if(c->type == CONN_CLIENT){
+        if(strcmp(tokens[0], "PUT") == 0){
+            return handle_put(c, tokens, num_args);
+        }else if(strcmp(tokens[0], "GET") == 0){
+            return handle_get(c, tokens, num_args);
+        }else if(strcmp(tokens, "LIST") == 0){
+            return handle_list(c, tokens, num_args);
+        }
+    }else if(c->type == CONN_STORAGE){
+        if(strcmp(tokens[0], "REGISTER") == 0){
+            return handle_register(c, tokens, num_args);
+        }else if(strcmp(tokens[0], "STORED") == 0){
+            return handle_stored(c, tokens, num_args);
+        }
+    }else{
+        return send_error(c->fd, "ERR BAD_REQUEST\n");
     }
-    
 
     return 0;
-
 }
 
 
