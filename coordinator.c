@@ -42,9 +42,37 @@ int send_error(int sd, const char* err){
     return -1; //SEGNALO CHE È POSSIBILE CHIUDERE LA CONNESSIONE
 }
 
+int set_connection(Connessione* c, char* comm){
+    if(strcmp(comm, "PUT") == 0 || strcmp(comm,"GET")== 0 || strcmp(comm,"LIST")== 0){
+        c->type = CONN_CLIENT;
+        return 0;
+    }else if(strcmp(comm, "REGISTER") == 0 || strcmp(comm,"STORED") == 0){
+        c->type = CONN_STORAGE;
+        return 0;
+    }
+    return -1;
+}
 
-int process_command(int fd, const char* command){
+
+int process_command(Connessione* c, char* command){
+    char* tokens[5];
     
+    int num_args = 0;
+    if((num_args = split_command_line(command, tokens, 5)) == -1){
+        return send_error(c->fd, "ERR BAD_REQUEST\n");
+    }
+    
+    if(set_connection(c, tokens[0]) < 0){
+        return send_error(c->fd,"ERR BAD_REQUEST\n");
+    }
+
+    for(int i=0;i<num_args;i++){
+        printf("%s\n", tokens[i]);
+    }
+    
+
+    return 0;
+
 }
 
 
@@ -69,16 +97,18 @@ int handle_message_control(Connessione* conn){
         }
 
         //messaggio pulito
-        char line[len_msg+ 1 ];
-        memcpy(line, conn->buf, len_msg);
-        line[len_msg] = '\0';
+        char cmd_line[len_msg+ 1 ];
+        memcpy(cmd_line, conn->buf, len_msg);
+        cmd_line[len_msg] = '\0';
 
         memmove(conn->buf, (conn->buf + len_msg + 1), conn->len - (len_msg + 1));
         conn->len -= len_msg + 1;
 
-        printf("Messaggio ricevuto: %s\n", line);
+        printf("Messaggio ricevuto: %s\n", cmd_line);
 
-        //process command
+        if(process_command(conn, cmd_line) < 0){
+            return -1;
+        }
     }
 
     if(conn->len == MAX_CONTROL_LINE){

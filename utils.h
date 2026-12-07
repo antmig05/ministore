@@ -44,3 +44,5 @@ ssize_t recv_payload(int sd, void* buf, size_t);
 int reg_control(const char* reg,const char* str);
 
 int check_port(int port);
+
+int split_command_line(char* command, char* tokens[], int max);

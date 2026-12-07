@@ -87,3 +87,27 @@ int check_port(int port){
     }
     return 0;
 }
+
+
+int split_command_line(char* command, char* tokens[], int max){
+    if(strlen(command) == 0 || command[0] == ' '){
+        return -1;
+    }
+
+    char* car = command;
+    int num_arg = 0;
+    while(1){
+        if(num_arg >= max) return -1;
+
+        tokens[num_arg++] = car;
+
+        char* sp = strchr(car, ' ');
+        if(sp == NULL) break;
+
+        if(*(sp + 1) == ' ') return -1;
+        *(sp) = '\0';
+        car = sp+1;        
+    }
+
+    return num_arg;
+}
