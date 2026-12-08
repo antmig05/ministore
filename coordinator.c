@@ -97,7 +97,7 @@ int handle_put(Connessione* c, char* args[], int num_args){
     int len = strlen(buf);
     if(send_all(c->fd, buf, len) != len){
         perror("errore nella send");
-        exit(EXIT_FAILURE);
+        return -1;
     }
     return 0;
 }
@@ -120,19 +120,27 @@ int handle_get(Connessione* c, char* args[], int num_args){
             break;
         }
     }
+    int porta, active = -1;
+    for(int i=0;i<MAX_STORAGE;i++){
+        if(storages[i].active != 0 && storage_id == storages[i].id){
+            porta = storages[i].port;
+            active = 1;
+            break;
+        }
+    }
     if(size == -1){
         return send_error(c->fd, "ERR NOT_FOUND\n");
     }
-    if(storages[storage_id].active == 0){
+    if(active == -1){
         return send_error(c->fd, "ERR NOT_FOUND\n");
     }
 
     char* mess[MAX_CONTROL_LINE];
-    sprintf(mess, "FOUND %s 127.0.0.1 %d %d\n", storage_id, storages[storage_id].port, size);
+    sprintf(mess, "FOUND %s 127.0.0.1 %d %d\n", storage_id, porta, size);
 
     if(send_all(c->fd, mess, strlen(mess)) != strlen(mess)){
         perror("errore nella send");
-        exit(EXIT_FAILURE);
+        return -1;
     }
 
     return 0;
@@ -141,6 +149,38 @@ int handle_list(Connessione* c, char* args[], int num_args){
     return 0;
 }
 int handle_register(Connessione* c, char* args[], int num_args){
+
+    if(num_args != 2){
+        return send_error(c->fd, "ERR BAD_REQUEST\n");
+    }
+
+    int port = atoi(args[1]);
+    if(parse_port_number(port) < 0){
+        return send_error(c->fd, "ERR INVALID_PORT\n");
+    }
+
+    int storage = -1;
+    for(int i=0;i<MAX_STORAGE;i++){
+        if(storages[i].active == 0){
+            storages[i].active = 1;
+            storages[i].id = next_storage_id++;
+            storages[i].port = port;
+            storages[i].fd = c->fd;
+            c->storage_id = storages[i].id;
+            storage = i;
+            break;
+        }
+    }
+    if(storage == -1){
+        return send_error(c->fd, "ERR BAD_REQUEST\n");
+    }
+
+    char mess[MAX_CONTROL_LINE];
+    sprintf(mess, "REGISTERED %d\n", port);
+    if(send_all(c->fd, mess, strlen(mess)) != strlen(mess)){
+        perror("errore nella send");
+        return -1;
+    }
     return 0;
 }
 int handle_stored(Connessione* c, char* args[], int num_args){

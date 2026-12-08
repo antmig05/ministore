@@ -31,16 +31,6 @@
 
 ssize_t send_all(int sd, const void* buf, size_t len);
 
-ssize_t recv_all(int sd, void* buf, size_t len);
-
-ssize_t send_control(int sd, const void* buf, size_t len);
-
-ssize_t send_payload(int sd, const void* buf, size_t len);
-
-ssize_t recv_control(int sd, void* buf);
-
-ssize_t recv_payload(int sd, void* buf, size_t);
-
 int reg_control(const char* reg,const char* str);
 
 int check_port(int port);
@@ -48,3 +38,5 @@ int check_port(int port);
 int parse_remote_name(const char* remote);
 
 int split_command_line(char* command, char* tokens[], int max);
+
+int parse_port_number(int port);
