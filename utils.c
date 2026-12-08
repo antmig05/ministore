@@ -6,7 +6,7 @@
 #include <stdlib.h>
 
 
-ssize_t send_all(int sd, const void* buf, size_t len){
+size_t send_all(int sd, const void* buf, size_t len){
     size_t sent = 0;
     while(sent < len){
         ssize_t n = send(sd, (const char*)buf + sent, len-sent, 0);

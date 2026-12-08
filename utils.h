@@ -29,7 +29,7 @@
 
 
 
-ssize_t send_all(int sd, const void* buf, size_t len);
+size_t send_all(int sd, const void* buf, size_t len);
 
 int reg_control(const char* reg,const char* str);
 

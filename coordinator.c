@@ -94,7 +94,7 @@ int handle_put(Connessione* c, char* args[], int num_args){
 
     char buf[MAX_CONTROL_LINE];
     sprintf(buf, "STORE %d 127.0.0.1 %d\n", storages[storage_attivo].id, storages[storage_attivo].port);
-    int len = strlen(buf);
+    size_t len = strlen(buf);
     if(send_all(c->fd, buf, len) != len){
         perror("errore nella send");
         return -1;
@@ -135,17 +135,46 @@ int handle_get(Connessione* c, char* args[], int num_args){
         return send_error(c->fd, "ERR NOT_FOUND\n");
     }
 
-    char* mess[MAX_CONTROL_LINE];
-    sprintf(mess, "FOUND %s 127.0.0.1 %d %d\n", storage_id, porta, size);
+    char mess[MAX_CONTROL_LINE];
+    sprintf(mess, "FOUND %d 127.0.0.1 %d %d\n", storage_id, porta, size);
 
-    if(send_all(c->fd, mess, strlen(mess)) != strlen(mess)){
+    if(send_all(c->fd, mess, strlen(mess)) != (size_t)strlen(mess)){
         perror("errore nella send");
         return -1;
     }
 
     return 0;
 }
-int handle_list(Connessione* c, char* args[], int num_args){
+int handle_list(Connessione* c, int num_args){
+
+    if(num_args != 1){
+        return send_error(c->fd, "ERR BAD_REQUEST\n");
+    }
+
+    int num_f = 0;
+    for(int i=0;i<MAX_FILES;i++){
+        if(files[i].active != 0){
+            num_f++;
+
+        }
+    }
+
+    char n_file[MAX_CONTROL_LINE];
+    sprintf(n_file, "FILES %d\n", num_f);
+    if(send_all(c->fd, n_file,strlen(n_file)) != strlen(n_file)){
+        perror("errore nella send");
+        return -1;
+    }
+
+
+
+    char end[MAX_CONTROL_LINE];
+    sprintf(end,"END\n");
+    if(send_all(c->fd, end, strlen(end)) != strlen(end)){
+        perror("errore nella send");
+        return -1;
+    }
+    
     return 0;
 }
 int handle_register(Connessione* c, char* args[], int num_args){
@@ -266,7 +295,7 @@ int process_command(Connessione* c, char* command){
         }else if(strcmp(tokens[0], "GET") == 0){
             return handle_get(c, tokens, num_args);
         }else if(strcmp(tokens[0], "LIST") == 0){
-            return handle_list(c, tokens, num_args);
+            return handle_list(c, num_args);
         }
     }else if(c->type == CONN_STORAGE){
         if(strcmp(tokens[0], "REGISTER") == 0){

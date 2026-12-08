@@ -85,11 +85,11 @@ int main(int argc, char* argv[]){
         char buf[MAX_CONTROL_LINE];
 
         snprintf(buf, MAX_CONTROL_LINE, "PUT %s ciao %d\n",remote_name, size_file);
-        send_control(sc, buf, strlen(buf));
+        send_all(sc, buf, strlen(buf));
         
 
         char  mess_control[BUFFER_SIZE];
-        int rec = recv_control(sc, mess_control);
+        int rec = recv(sc, mess_control, MAX_CONTROL_LINE, 0);
         mess_control[rec] = '\0';
         printf("Ricevuto dal coord: %s",mess_control);
 
