@@ -169,16 +169,17 @@ void ordered_insert(struct elem** head, File* n){
     p->pun = new;
     new->pun = q;
 }
-void free_list(struct elem* list){
-    if(list == NULL){
+void free_list(struct elem** list){
+    if(*list == NULL){
         return;
     }
-    struct elem* q = list;
+    struct elem* q = *list;
     for(;q != NULL;){
         struct elem* d = q;
         q = q->pun;
         free(d);
     }
+    *list = NULL;
 }
 int handle_list(Connessione* c, int num_args){
 
@@ -212,7 +213,7 @@ int handle_list(Connessione* c, int num_args){
         }
     }
     //libero lo heap
-    free_list(list);
+    free_list(&list);
 
     char end[MAX_CONTROL_LINE];
     sprintf(end,"END\n");
