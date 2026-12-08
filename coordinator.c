@@ -42,7 +42,6 @@ int add_conn(Connessione* conns, int sd){
     return -1;
 }
 
-
 int send_error(int sd, const char* err){
     send_all(sd,err, strlen(err));
     return -1; //SEGNALO CHE È POSSIBILE CHIUDERE LA CONNESSIONE
@@ -103,6 +102,39 @@ int handle_put(Connessione* c, char* args[], int num_args){
     return 0;
 }
 int handle_get(Connessione* c, char* args[], int num_args){
+    if(num_args != 2){
+        return send_error(c->fd, "ERR BAD_REQUEST\n");
+    }
+
+    char* remote_name = args[1];
+
+    if(parse_remote_name(remote_name) < 0){
+        return send_error(c->fd, "ERR INVALID_NAME\n");
+    }
+
+    int storage_id,size = -1;
+    for(int i=0;i<MAX_FILES;i++){
+        if(strcmp(remote_name, files[i].name) == 0){
+            storage_id = files[i].storage_id;
+            size = files[i].size;
+            break;
+        }
+    }
+    if(size == -1){
+        return send_error(c->fd, "ERR NOT_FOUND\n");
+    }
+    if(storages[storage_id].active == 0){
+        return send_error(c->fd, "ERR NOT_FOUND\n");
+    }
+
+    char* mess[MAX_CONTROL_LINE];
+    sprintf(mess, "FOUND %s 127.0.0.1 %d %d\n", storage_id, storages[storage_id].port, size);
+
+    if(send_all(c->fd, mess, strlen(mess)) != strlen(mess)){
+        perror("errore nella send");
+        exit(EXIT_FAILURE);
+    }
+
     return 0;
 }
 int handle_list(Connessione* c, char* args[], int num_args){
@@ -155,7 +187,6 @@ int handle_message_control(Connessione* conn){
     controllo se c'è un \n nel messaggio ricevuto, se non c'è do errore,
     se c'è lo \n allora ho il messaggio, svuoto il buffer e riporto il contenuto dopo in cima,
     capendo il comando so con chi ho a che fare quindi setto il tipo di connessione,
-
     */
     ssize_t ret = recv(conn->fd,conn->buf + conn->len, MAX_CONTROL_LINE - conn->len, 0);
     if(ret <= 0) return -1;
@@ -189,7 +220,6 @@ int handle_message_control(Connessione* conn){
     }
 
     return 0;
-
 }
 
 int main(int argc, char* argv[]){
@@ -221,7 +251,7 @@ int main(int argc, char* argv[]){
 
     struct sockaddr_in sv_addr,cl_addr;
     memset(&sv_addr,0,sizeof(sv_addr));
-    int sd = socket(AF_INET,SOCK_STREAM,0);
+    int sd = socket(AF_INET,SOCK_STREAM | SOCK_NONBLOCK,0);
     if (sd == -1) {
         perror("Errore nella socket");
         exit(EXIT_FAILURE);
