@@ -183,7 +183,68 @@ int handle_register(Connessione* c, char* args[], int num_args){
     }
     return 0;
 }
+
+int remove_storage(Connessione* c){
+    for(int i=0;i<MAX_STORAGE;i++){
+        if(c->fd == storages[i].fd){
+            c->storage_id = -1;
+            c->type = CONN_UNKNOWN;
+            storages[i].active = 0;
+            storages[i].id = -1;
+            storages[i].fd = -1;
+            storages[i].port = 0;
+            c->len = 0;
+            break;
+        }
+    }
+    //devo chiudere anche la connessione, per ora ritorno -1 quindi tolgo solo la socket dal set
+    return send_error(c->fd, "ERR BAD_REQUEST\n");
+}
+
 int handle_stored(Connessione* c, char* args[], int num_args){
+
+    if(num_args != 3){
+        return remove_storage(c);
+    }
+
+    char* remote = args[1];
+    if(parse_remote_name(remote) < 0){
+        return remove_storage(c);
+    }
+
+    int size = atoi(args[2]);
+    if(size < 0 || size > MAX_FILE_SIZE){
+        return remove_storage(c);
+    }
+
+    int storage_id = -1;
+    for(int i=0;i<MAX_STORAGE;i++){
+        if(storages[i].active != 0 && storages[i].fd == c->fd){
+            storage_id = storages[i].id;
+            break;
+        }
+    }
+    if(storage_id == -1){
+        return remove_storage(c);
+    }
+
+    for(int i=0;i<MAX_FILES;i++){
+        if(files[i].active == 0){
+            files[i].active = 1;
+            files[i].size = size;
+            strcpy(files[i].name,remote);
+            files[i].storage_id = storage_id;
+            break;
+        }
+    }
+
+    char mess[MAX_CONTROL_LINE];
+    sprintf(mess, "ACK\n");
+    if(send_all(c->fd, mess, strlen(mess)) != strlen(mess)){
+        perror("errore nella send");
+        return -1;
+    }
+
     return 0;
 }
 
