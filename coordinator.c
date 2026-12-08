@@ -19,7 +19,7 @@ typedef struct {
 typedef struct{
     int active;
     char name[65];
-    size_t size;
+    int size;
     int storage_id;
 }File;
 
@@ -145,17 +145,54 @@ int handle_get(Connessione* c, char* args[], int num_args){
 
     return 0;
 }
+
+
+struct elem{
+    File* f;
+    struct elem* pun;
+};
+void ordered_insert(struct elem** head, File* n){
+    
+    struct elem* new = malloc(sizeof(struct elem));
+    new->f = n;
+
+    struct elem* p = NULL;
+    struct elem* q = *head;
+    for(; q != NULL && strcmp(q->f->name,n->name) < 0;q = q->pun){
+        p = q;
+    }
+    if(p == NULL){
+        new->pun = *head;
+        *head= new;
+        return;
+    }
+    p->pun = new;
+    new->pun = q;
+}
+void free_list(struct elem* list){
+    if(list == NULL){
+        return;
+    }
+    struct elem* q = list;
+    for(;q != NULL;){
+        struct elem* d = q;
+        q = q->pun;
+        free(d);
+    }
+}
 int handle_list(Connessione* c, int num_args){
 
     if(num_args != 1){
         return send_error(c->fd, "ERR BAD_REQUEST\n");
     }
 
+    struct elem* list = NULL;
+    
     int num_f = 0;
     for(int i=0;i<MAX_FILES;i++){
         if(files[i].active != 0){
             num_f++;
-
+            ordered_insert(&list, &files[i]);
         }
     }
 
@@ -166,7 +203,16 @@ int handle_list(Connessione* c, int num_args){
         return -1;
     }
 
-
+    for(struct elem* q = list; q != NULL; q = q->pun){
+        char el[MAX_CONTROL_LINE];
+        sprintf(el, "FILE %s %d %d\n", q->f->name,q->f->size,q->f->storage_id);
+        if(send_all(c->fd, el, strlen(el)) != strlen(el)){
+            perror("errore nella send");
+            return -1;
+        }
+    }
+    //libero lo heap
+    free_list(list);
 
     char end[MAX_CONTROL_LINE];
     sprintf(end,"END\n");
