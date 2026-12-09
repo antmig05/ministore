@@ -1,4 +1,5 @@
 #include "utils.h"
+#include <signal.h>
 
 //STRUCT PER CONNESSIONI ATTIVE
 typedef struct {
@@ -400,7 +401,7 @@ int handle_message_control(Connessione* conn){
 }
 
 int main(int argc, char* argv[]){
- 
+    signal(SIGPIPE, SIG_IGN);
 
     //init delle strutture
     for(int i=0;i<MAX_CONN;i++){
@@ -439,6 +440,13 @@ int main(int argc, char* argv[]){
         perror("Errore nella inet");
         exit(EXIT_FAILURE);
     }
+
+    int opt = 1;
+    if (setsockopt(sd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1) {
+        perror("setsockopt");
+        exit(EXIT_FAILURE);
+    }
+
     if(bind(sd,(struct sockaddr*)&sv_addr,sizeof(sv_addr)) == -1){
         perror("Errore nella bind");
         exit(EXIT_FAILURE);
