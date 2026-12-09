@@ -85,3 +85,25 @@ int parse_port_number(int port){
     }
     return 0;
 }
+
+int recv_control_message(int fd, char* buf){
+
+    ssize_t got = 0;
+
+    while(1){
+        ssize_t ret = recv(fd, buf + got, MAX_CONTROL_LINE - got, 0);
+        if(ret <= 0) return -1;
+        got += ret;
+        char* car;
+        if((car = memchr(buf, '\n', got)) != NULL){
+            int len = car - buf;
+            buf[len] = '\0';
+            return 0;
+        }
+        
+        if(got >= MAX_CONTROL_LINE){
+            return -1;
+        }
+    }
+    
+}

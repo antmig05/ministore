@@ -31,6 +31,8 @@
 
 size_t send_all(int sd, const void* buf, size_t len);
 
+int recv_control_message(int fd, char* buf);
+
 int reg_control(const char* reg,const char* str);
 
 int check_port(int port);
