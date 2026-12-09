@@ -1,5 +1,52 @@
 #include "utils.h"
 
+
+int send_error(int sd, const char* err){
+    send_all(sd,err, strlen(err));
+    return -1; 
+}
+
+int recv_payload(){
+    
+}
+
+int handle_upload(int sd, char* storage_dir, char* tokens[], int num_arg){
+    if(num_arg != 3){
+        return send_error(sd, "ERR BAD_REQUEST\n");
+    }
+    char* remote_name = tokens[1];
+    int size = atoi(tokens[2]);
+    if(parse_remote_name(remote_name) < 0){
+        return send_error(sd, "ERR INVALID_NAME\n");
+    }
+
+    if(size < 0 || size > MAX_FILE_SIZE){
+        return send_error(sd, "ERR INVALID_SIZE\n");
+    }
+
+    struct stat info;
+    if(stat(remote_name, &info) != -1){
+        return send_error(sd, "ERR FILE_EXISTS\n");
+    }
+
+
+    char mess[MAX_CONTROL_LINE];
+    sprintf(mess, "READY\n");
+    if(send_all(sd, mess, strlen(mess)) != strlen(mess)){
+        perror("errore nella send");
+        return -1;
+    }
+
+
+    recv_payload();
+
+}
+
+int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){
+
+}
+
+
 int main(int argc, char* argv[]){
 
     int storage_id;
@@ -92,7 +139,39 @@ int main(int argc, char* argv[]){
     //parte di gestione dei client sequenziale...
 
     while(1){
-        
+        socklen_t length = sizeof(cl_addr);
+        int new_sd = accept(sd, (struct sockaddr*)&cl_addr, &length);
+        if(new_sd == -1){
+            perror("errore nell'accettare un client");
+            exit(-1);
+        }
+
+        char command[MAX_CONTROL_LINE];
+        if(recv_control_message(new_sd, command) < 0){
+            perror("errore nella recv");
+            exit(-1);
+        }
+        printf("Client mi ha inviato: %s\n", command);
+        char* tokens[5];
+        int num_arg = 0;
+        if((num_arg = split_command_line(command, tokens, 5)) < 0){
+            fprintf(stderr, "errore nel parsing dei comandi");
+            exit(-1);
+        }
+
+        if(strcmp(tokens[0], "UPLOAD") == 0){
+            if(handle_upload(new_sd, storage_dir, tokens, num_arg) < 0){
+                close(new_sd);
+            }
+        }else if(strcmp(tokens[0],"DOWNLOAD") == 0){
+            if(handle_download(new_sd, storage_dir, tokens, num_arg) < 0){
+                close(new_sd);
+            }
+        }else{
+            send_error(new_sd, "ERR BAD_REQUEST\n");
+            close(new_sd);
+        }
+
     }
 
     
