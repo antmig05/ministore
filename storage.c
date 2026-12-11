@@ -217,11 +217,24 @@ int main(int argc, char* argv[]){
         if(strcmp(tokens[0], "UPLOAD") == 0){
             if(handle_upload(new_sd, storage_dir, tokens, num_arg) < 0){
                 close(new_sd);
+                continue;
             }
         }else if(strcmp(tokens[0],"DOWNLOAD") == 0){
             if(handle_download(new_sd, storage_dir, tokens, num_arg) < 0){
                 close(new_sd);
+                continue;
             }
+            char mess[MAX_CONTROL_LINE];
+            sprintf(mess, "STORED %s %d\n", tokens[1], atoi(tokens[2]));
+            if(send_all(cd, mess, strlen(mess)) != strlen(mess)){
+                perror("errore nella send");
+                continue;
+            }
+            char resp[MAX_CONTROL_LINE];
+            if(recv_control_message(cd,resp) < 0){
+                perror("errore nella ricezione dell'ACK");
+            }
+            printf("Ricevuto: %s\n",resp);            
         }else{
             send_error(new_sd, "ERR BAD_REQUEST\n");
             close(new_sd);
