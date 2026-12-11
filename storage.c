@@ -6,8 +6,47 @@ int send_error(int sd, const char* err){
     return -1; 
 }
 
-int recv_payload(){
-    
+int recv_payload(int fd,char* dir ,char* remote, int size){
+
+    char location[BUFFER_SIZE];
+    sprintf(location,"%s/%s.part",dir,remote);
+
+    struct stat info;
+    if(stat(location,&info) != NULL){
+        return send_error(fd, "ERR FILE_EXITS\n");
+    }
+
+    FILE* file = fopen(location, "a");
+    if(file == NULL){
+        fprintf(stderr,"errore nell'apertura del file\n");
+        return send_error(fd, "ERR IO\n");
+    }
+
+    char* buf[BUFFER_SIZE];
+    int got = 0;    
+
+    while(got < size){
+        int len = BUFFER_SIZE;
+        if(len < size-got){
+            len = size-got;
+        }
+        int ret = recv(fd, buf, len,0);
+        if(ret < 0) return -1;
+        if(ret == 0){
+            remove(location);
+            return -1;
+        }
+        got += len;
+        buf[ret] = '\0';
+        fputs(file, buf);
+    }
+
+    if(got == size){
+        sprintf(location,"%s/%s",dir, remote);
+        rename(file, location);
+    }
+
+    return got;
 }
 
 int handle_upload(int sd, char* storage_dir, char* tokens[], int num_arg){
@@ -38,8 +77,17 @@ int handle_upload(int sd, char* storage_dir, char* tokens[], int num_arg){
     }
 
 
-    recv_payload();
+    if(recv_payload(sd,storage_dir ,remote_name, size) < 0){
+        perror("errore nella ricezione del payload");
+        return -1;
+    }
 
+    sprintf(mess, "STORED %s %d\n", remote_name, size);
+    if(send_all(sd, mess, strlen(mess)) != strlen(mess)){
+        perror("errore nella send");
+        return -1;
+    }
+    return 0;
 }
 
 int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){

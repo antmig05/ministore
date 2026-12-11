@@ -493,6 +493,7 @@ int main(int argc, char* argv[]){
             if(handle_message_control(&conn[i]) < 0){
                 //chiudo la connessione, DEVO TOGLIERLO DAL FD_SET
                 FD_CLR(fd, &master_set);
+                close(fd);
             }
         }
        
