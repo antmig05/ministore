@@ -8,42 +8,52 @@ int send_error(int sd, const char* err){
 
 int recv_payload(int fd,char* dir ,char* remote, int size){
 
-    char location[BUFFER_SIZE];
-    sprintf(location,"%s/%s.part",dir,remote);
+    char name[BUFFER_SIZE], new_name[BUFFER_SIZE];
+    sprintf(name,"%s/%s.part",dir,remote);
+    sprintf(new_name,"%s/%s",dir, remote);
 
     struct stat info;
-    if(stat(location,&info) != NULL){
-        return send_error(fd, "ERR FILE_EXITS\n");
+    if(stat(name,&info) != -1){
+        return send_error(fd, "ERR FILE_EXISTS\n");
     }
 
-    FILE* file = fopen(location, "a");
+    FILE* file = fopen(name, "a");
     if(file == NULL){
         fprintf(stderr,"errore nell'apertura del file\n");
         return send_error(fd, "ERR IO\n");
     }
 
-    char* buf[BUFFER_SIZE];
+    char buf[BUFFER_SIZE];
     int got = 0;    
 
     while(got < size){
         int len = BUFFER_SIZE;
-        if(len < size-got){
+        if(len > size-got){
             len = size-got;
         }
         int ret = recv(fd, buf, len,0);
-        if(ret < 0) return -1;
-        if(ret == 0){
-            remove(location);
+        if(ret <= 0){
+            fclose(file);
+            remove(name);
             return -1;
         }
-        got += len;
-        buf[ret] = '\0';
-        fputs(file, buf);
+        
+        if (fwrite(buf, 1, (size_t)ret, file) != (size_t)ret) {
+            fclose(file);
+            remove(name);
+            return send_error(fd, "ERR IO\n");
+        }
+        got += ret;
     }
 
-    if(got == size){
-        sprintf(location,"%s/%s",dir, remote);
-        rename(file, location);
+    if(fclose(file) != 0){
+        remove(name);
+        return send_error(fd, "ERR IO\n");
+    }
+
+    if(rename(name, new_name) != 0){
+        remove(name);
+        return send_error(fd, "ERR IO\n");
     }
 
     return got;
@@ -91,13 +101,11 @@ int handle_upload(int sd, char* storage_dir, char* tokens[], int num_arg){
 }
 
 int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){
-
+    return 0;
 }
 
 
 int main(int argc, char* argv[]){
-
-    int storage_id;
 
     if(argc != 4){
         fprintf(stderr,"Argomenti non validi");
@@ -180,7 +188,6 @@ int main(int argc, char* argv[]){
         fprintf(stderr,"num di argomenti o argomenti errati");
         exit(-1);
     }
-    storage_id = atoi(tokens[1]);
 
     
 
