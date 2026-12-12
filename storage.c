@@ -149,6 +149,7 @@ int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){
         int s = send(sd, buf, quantita, 0);
         if(s < 0 || s != quantita){
             perror("errore nella send");
+            fclose(file);
             return -1;
         }
 

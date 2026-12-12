@@ -274,7 +274,6 @@ int remove_storage(Connessione* c){
             break;
         }
     }
-    //devo chiudere anche la connessione, per ora ritorno -1 quindi tolgo solo la socket dal set
     return send_error(c->fd, "ERR BAD_REQUEST\n");
 }
 

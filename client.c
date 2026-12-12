@@ -1,17 +1,29 @@
 #include "utils.h"
 
-void parse_remote(const char* remote){
-     if(strlen(remote)>64 || strlen(remote) == 0){
-        perror("Remote name non valido");
-        exit(EXIT_FAILURE);
+//return: socket
+int storage_connection(int storage_port){
+    int sd = socket(AF_INET, SOCK_STREAM,0);
+    if(sd < 0){
+        perror("errore nella crezione della socket");
+        exit(-1);
     }
 
-    if(reg_control("[A-Za-z0-9._-]+", remote) != 0  || reg_control("\\.part$", remote) == 0){
-        perror("Controllo sulla regex fallito");
-        exit(EXIT_FAILURE);
+    struct sockaddr_in stor_addr;
+    stor_addr.sin_family = AF_INET;
+    stor_addr.sin_port = htons(storage_port);
+    if(inet_pton(AF_INET, LOCALHOST,&stor_addr.sin_addr) <= 0){
+        perror("errore nella inet");
+        exit(-1);
     }
+
+    socklen_t len;
+    if(connect(sd, (struct sockaddr*)&stor_addr, &len) != 0){
+        perror("errore nella connect");
+        exit(-1);
+    }
+
+    return sd;
 }
-
 
 
 
@@ -88,10 +100,87 @@ int main(int argc, char* argv[]){
         send_all(sc, buf, strlen(buf));
         
 
-        char  mess_control[BUFFER_SIZE];
+        char mess_control[BUFFER_SIZE];
         int rec = recv(sc, mess_control, MAX_CONTROL_LINE, 0);
         mess_control[rec] = '\0';
         printf("Ricevuto dal coord: %s",mess_control);
+
+        //ora connessione con lo storage dato dal coordinator
+        char* tokens[5];
+        if(split_command_line(mess_control, tokens, 4) < 0){
+            fprintf(stderr, "errore nello split del messaggio");
+            exit(-1);
+        }
+
+        int storage_port = atoi(tokens[3]);
+
+        int sock_stor = storage_connection(storage_port);
+
+        char mess[MAX_CONTROL_LINE];
+        sprintf(mess, "UPLOAD %s %d\n",remote_name, size_file);
+        if(send_all(sock_stor, mess, strlen(mess)) != strlen(mess)){
+            perror("errore nella send");
+            exit(-1);
+        }
+
+        char resp[MAX_CONTROL_LINE];
+        if(recv_control_message(sock_stor, resp) < 0){
+            perror("errore nella ricezione");
+            exit(-1);
+        }
+
+        printf("Ricevuto dallo storage: %s\n", resp);
+
+        if(strcmp(resp,"READY") != 0){
+            exit(-1);
+        }
+
+        FILE* file = fopen(local_file, "rb");
+        int sent = 0;
+        char buf_send[BUFFER_SIZE];
+
+        while(sent < size_file){
+            int quantita = BUFFER_SIZE;
+            if(quantita > size_file - sent){
+                quantita = size_file - sent;
+            }
+
+            if(fread(buf_send, 1, quantita, file) != 0){
+                fclose(file);
+                fprintf(stderr,"errore nella lettura da file\n");
+                exit(-1);
+            }
+
+            int s = send(sock_stor, buf_send, quantita, 0);
+            if(s < 0 || s != quantita){
+                perror("errore nella send");
+                fclose(file);
+                exit(-1);
+            }
+
+            sent+= quantita;
+        }
+
+        if(fclose(file) != 0){
+            exit(-1);
+        }
+
+        if(recv_control_message(sock_stor, resp) < 0){
+            perror("errore nella ricezione");
+            exit(-1);
+        }
+
+        printf("Ricevuto dallo storage: %s\n", resp);
+
+        char* to[3];
+        if(split_command_line(resp,to,3) < 0){
+            fprintf(stderr,"errore nello split");
+            exit(-1);
+        }
+
+        if(strcmp(to[0], "STORED") != 0){
+            exit(-1);
+        }
 
 
     }else if(strcmp(proto,"get") == 0){
