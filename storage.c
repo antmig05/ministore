@@ -17,7 +17,7 @@ int recv_payload(int fd,char* dir ,char* remote, int size){
         return send_error(fd, "ERR FILE_EXISTS\n");
     }
 
-    FILE* file = fopen(name, "a");
+    FILE* file = fopen(name, "wb");
     if(file == NULL){
         fprintf(stderr,"errore nell'apertura del file\n");
         return send_error(fd, "ERR IO\n");
@@ -86,12 +86,12 @@ int handle_upload(int sd, char* storage_dir, char* tokens[], int num_arg){
         return -1;
     }
 
-
+    //ricevo payload dal client
     if(recv_payload(sd,storage_dir ,remote_name, size) < 0){
         perror("errore nella ricezione del payload");
         return -1;
     }
-
+    //notifico il coordinator di aver stored il file
     sprintf(mess, "STORED %s %d\n", remote_name, size);
     if(send_all(sd, mess, strlen(mess)) != strlen(mess)){
         perror("errore nella send");
@@ -101,6 +101,65 @@ int handle_upload(int sd, char* storage_dir, char* tokens[], int num_arg){
 }
 
 int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){
+
+    if(num_arg != 2){
+        return send_error(sd, "ERR BAD_REQUEST\n");
+    }
+
+    char* remote = tokens[1];
+
+    if(parse_remote_name(remote) < 0){
+        return send_error(sd, "ERR INVALID_NAME\n");
+    }
+
+    char location[BUFFER_SIZE];
+    sprintf(location,"%s/%s", storage_dir, remote);
+
+    struct stat info;
+    if(stat(location,&info) == -1){
+        return send_error(sd, "ERR NOT_FOUND\n");
+    }
+
+    int size = info.st_size;
+
+    char mess[MAX_CONTROL_LINE];
+    sprintf(mess, "DATA %d\n",size);
+    if(send_all(sd, mess, strlen(mess)) != strlen(mess)){
+        perror("errore nella send");
+        return -1;
+    }
+
+    FILE *file = fopen(location, "rb");
+
+    int sent = 0;
+    char buf[BUFFER_SIZE];
+
+    while(sent < size){
+        int quantita = BUFFER_SIZE;
+        if(quantita > size - sent){
+            quantita = size - sent;
+        }
+
+        if(fread(buf, 1, quantita, file) != 0){
+            fclose(file);
+            fprintf(stderr,"errore nella lettura da file\n");
+            return -1;
+        }
+
+        int s = send(sd, buf, quantita, 0);
+        if(s < 0 || s != quantita){
+            perror("errore nella send");
+            return -1;
+        }
+
+        sent+= quantita;
+
+    }
+
+    if(fclose(file) != 0){
+        return -1;
+    }
+
     return 0;
 }
 
