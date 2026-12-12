@@ -16,8 +16,7 @@ int storage_connection(int storage_port){
         exit(-1);
     }
 
-    socklen_t len;
-    if(connect(sd, (struct sockaddr*)&stor_addr, &len) != 0){
+    if(connect(sd, (struct sockaddr*)&stor_addr, sizeof(stor_addr)) != 0){
         perror("errore nella connect");
         exit(-1);
     }
@@ -205,9 +204,8 @@ int main(int argc, char* argv[]){
             exit(-1);
         }
 
-        char** tokens;
+        char* tokens[5];
         if(split_command_line(respFound, tokens,5) < 0){
-            fprintf(stderr,"errore nello split del messaggio");
             exit(-1);
         }
 
@@ -237,9 +235,8 @@ int main(int argc, char* argv[]){
             exit(-1);
         }
 
-        char** tok;
+        char* tok[2];
         if(split_command_line(respDwn,tok,2) < 0){
-            fprintf(stderr,"errore nella split");
             exit(-1);
         }
 
@@ -272,13 +269,13 @@ int main(int argc, char* argv[]){
             int ret = recv(sock_stor, buf, quanti, 0);
             if(ret <= 0 || ret != quanti) {
                 fclose(file);
-                remove(file);
+                remove(fileName);
                 exit(-1);
             }
 
             if(fwrite(buf, 1, quanti, file) != 0){
                 fclose(file);
-                remove(file);
+                remove(fileName);
                 exit(-1);
             }
 
@@ -294,6 +291,55 @@ int main(int argc, char* argv[]){
         printf("FILE CREATO\n");
 
     }else if(strcmp(proto,"list") == 0){
+
+        char listMsg[MAX_CONTROL_LINE];
+        sprintf(listMsg,"LIST\n");
+        if(send_all(sc, listMsg, strlen(listMsg)) != strlen(listMsg)){
+            perror("errore nella send");
+            exit(-1);
+        }
+
+        char respList[MAX_CONTROL_LINE];
+        if(recv_control_message(sc, respList) < 0){
+            perror("errore nella recv");
+            exit(-1);
+        }
+        printf("%s\n", respList);
+
+        char* tokens[2];
+        if(split_command_line(respList,tokens,2) < 0){
+            exit(-1);
+        }
+
+        if(strcmp(tokens[0],"FILES") != 0){
+            exit(-1);
+        }
+
+        int n_file = atoi(tokens[1]);
+
+        while(n_file-- > 0){
+            char msg[MAX_CONTROL_LINE];
+            if(recv_control_message(sc, msg) < 0){
+                perror("errore nella recv");
+                exit(-1);
+            }
+            printf("%s\n",msg);
+        }
+
+        char endmsg[MAX_CONTROL_LINE];
+        if(recv_control_message(sc, endmsg) < 0){
+            perror("errore nella recv");
+            exit(-1);
+        }
+        printf("%s\n",endmsg);
+        char* toks[1];
+        if(split_command_line(endmsg,toks,1) < 0){
+            exit(-1);
+        }
+
+        if(strcmp(toks[0],"END") != 0){
+            exit(-1);
+        }
 
     }else{
         perror("Protocollo non identificato");
