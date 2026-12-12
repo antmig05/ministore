@@ -95,7 +95,7 @@ int main(int argc, char* argv[]){
         }
 
         char buf[MAX_CONTROL_LINE];
-        snprintf(buf, MAX_CONTROL_LINE, "PUT %s ciao %d\n",remote_name, size_file);
+        snprintf(buf, MAX_CONTROL_LINE, "PUT %s %d\n",remote_name, size_file);
         send_all(sc, buf, strlen(buf));
         
 
@@ -144,7 +144,7 @@ int main(int argc, char* argv[]){
                 quantita = size_file - sent;
             }
 
-            if(fread(buf_send, 1, quantita, file) != 0){
+            if(fread(buf_send, 1, quantita, file) != (size_t)quantita){
                 fclose(file);
                 fprintf(stderr,"errore nella lettura da file\n");
                 exit(-1);
@@ -273,7 +273,7 @@ int main(int argc, char* argv[]){
                 exit(-1);
             }
 
-            if(fwrite(buf, 1, quanti, file) != 0){
+            if(fwrite(buf, 1, quanti, file) != (size_t)quanti){
                 fclose(file);
                 remove(fileName);
                 exit(-1);

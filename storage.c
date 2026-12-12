@@ -91,12 +91,7 @@ int handle_upload(int sd, char* storage_dir, char* tokens[], int num_arg){
         perror("errore nella ricezione del payload");
         return -1;
     }
-    //notifico il coordinator di aver stored il file
-    sprintf(mess, "STORED %s %d\n", remote_name, size);
-    if(send_all(sd, mess, strlen(mess)) != strlen(mess)){
-        perror("errore nella send");
-        return -1;
-    }
+    
     return 0;
 }
 
@@ -279,6 +274,33 @@ int main(int argc, char* argv[]){
                 close(new_sd);
                 continue;
             }
+            char* remote_name = tokens[1];
+            int size = atoi(tokens[2]);
+            char strmess[MAX_CONTROL_LINE];
+            //notifico il coordinator di aver stored il file
+            sprintf(strmess, "STORED %s %d\n", remote_name, size);
+            if(send_all(cd, strmess, strlen(strmess)) != strlen(strmess)){
+                perror("errore nella send");
+                continue;
+            }
+
+            char recvACK[MAX_CONTROL_LINE];
+            if(recv_control_message(cd, recvACK) < 0){
+                perror("errore nella recv");
+                continue;
+            }
+            printf("%s\n",recvACK);
+            if(strcmp(recvACK,"ACK") != 0){
+                fprintf(stderr,"non ho ricevuto ACK\n");
+                continue;
+            }
+
+            sprintf(strmess, "STORED %s %d\n", remote_name, size);
+            if(send_all(new_sd, strmess, strlen(strmess)) != strlen(strmess)){
+                perror("errore nella send");
+                continue;
+            }
+
         }else if(strcmp(tokens[0],"DOWNLOAD") == 0){
             if(handle_download(new_sd, storage_dir, tokens, num_arg) < 0){
                 close(new_sd);
