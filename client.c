@@ -34,13 +34,13 @@ int main(int argc, char* argv[]){
 
     if(argc < 3){
         perror("Argomenti mancanti");
-        exit(EXIT_FAILURE);
+        exit(-1);
     }
 
     coordinator_port = atoi(argv[1]);
     if(check_port(coordinator_port) == -1){
         perror("porta non valida");
-        exit(EXIT_FAILURE);
+        exit(-1);
     }
     printf("Coordinator port: %d\n",coordinator_port);
 
@@ -48,10 +48,8 @@ int main(int argc, char* argv[]){
     if(strcmp(proto,"list") != 0){
         if(argc < 5){
             perror("Argomenti mancanti");
-            exit(EXIT_FAILURE);
+            exit(-1);
         }
-        remote_name = argv[3];
-        local_file = argv[4];
     }
     else{
         remote_name = NULL;
@@ -66,36 +64,38 @@ int main(int argc, char* argv[]){
     sv_addr.sin_port = htons(coordinator_port);
     if(inet_pton(AF_INET,LOCALHOST,&sv_addr.sin_addr) == -1){
         perror("Errore nella inet");
-        exit(EXIT_FAILURE);
+        exit(-1);
     }
 
     if(connect(sc, (struct sockaddr*)&sv_addr, sizeof(sv_addr)) == -1){
         perror("Errore nella connect");
-        exit(EXIT_FAILURE);
+        exit(-1);
     }
 
     if(strcmp(proto,"put") == 0){
+        remote_name = argv[4];
+        local_file = argv[3];
         printf("Azione: %s\n",proto);
         struct stat info;
         if(stat(local_file,&info) == -1){
             perror("File non esistente");
-            exit(EXIT_FAILURE);
+            exit(-1);
         }
         int size_file = info.st_size;
 
         if(size_file < 0 || size_file > MAX_FILE_SIZE){
             perror("Dimensione errata del file");
-            exit(EXIT_FAILURE);
+            exit(-1);
         }
 
         printf("Local file: %s, size: %d \n",local_file,size_file);
         
-        parse_remote(remote_name);
-
-        printf("Remote name: %s\n",remote_name);
+        if(parse_remote_name(remote_name) < 0){
+            fprintf(stderr,"errore nome remoto non valido");
+            exit(-1);
+        }
 
         char buf[MAX_CONTROL_LINE];
-
         snprintf(buf, MAX_CONTROL_LINE, "PUT %s ciao %d\n",remote_name, size_file);
         send_all(sc, buf, strlen(buf));
         
@@ -184,12 +184,120 @@ int main(int argc, char* argv[]){
 
 
     }else if(strcmp(proto,"get") == 0){
+        remote_name = argv[3];
+        local_file = argv[4];
+
+        if(parse_remote_name(remote_name) < 0){
+            fprintf(stderr,"errore nome remoto non valido");
+            exit(-1);
+        }
+
+        char getMsg[MAX_CONTROL_LINE];
+        sprintf(getMsg, "GET %s\n",remote_name);
+        if(send_all(sc, getMsg,strlen(getMsg)) != strlen(getMsg)){
+            perror("errore nella send");
+            exit(-1);
+        }
+
+        char respFound[MAX_CONTROL_LINE];
+        if(recv_control_message(sc, respFound) < 0){
+            perror("errore nella ricezione della risposta");
+            exit(-1);
+        }
+
+        char** tokens;
+        if(split_command_line(respFound, tokens,5) < 0){
+            fprintf(stderr,"errore nello split del messaggio");
+            exit(-1);
+        }
+
+        if(strcmp(tokens[0],"FOUND") != 0){
+            exit(-1);
+        }
+
+        int storage_port = atoi(tokens[3]);
+        int size = atoi(tokens[4]);
+
+        int sock_stor = storage_connection(storage_port);
+        if(sock_stor < 0){
+            exit(-1);
+        }
+
+
+        char downMsg[MAX_CONTROL_LINE];
+        sprintf(downMsg,"DOWNLOAD %s\n",remote_name);
+        if(send_all(sock_stor,downMsg,strlen(downMsg)) != strlen(downMsg)){
+            perror("errore nella send");
+            exit(-1);
+        }
+
+        char respDwn[MAX_CONTROL_LINE];
+        if(recv_control_message(sock_stor,respDwn) < 0){
+            perror("errore nella recv");
+            exit(-1);
+        }
+
+        char** tok;
+        if(split_command_line(respDwn,tok,2) < 0){
+            fprintf(stderr,"errore nella split");
+            exit(-1);
+        }
+
+        if(strcmp(tok[0],"DATA") != 0){
+            exit(-1);
+        }
+
+        if(atoi(tok[1]) != size){
+            exit(-1);
+        }
+
+
+        char fileName[BUFFER_SIZE];
+        sprintf(fileName, "%s.part",local_file);
+
+        FILE* file = fopen(fileName, "wb");
+        if(file == NULL){
+            fprintf(stderr,"errore nella creazione/apertura del file");
+            exit(-1);
+        }
+
+        char buf[BUFFER_SIZE];
+        int got = 0;
+        while(got < size){
+            int quanti = BUFFER_SIZE;
+            if(quanti > size - got){
+                quanti = size - got;
+            }
+
+            int ret = recv(sock_stor, buf, quanti, 0);
+            if(ret <= 0 || ret != quanti) {
+                fclose(file);
+                remove(file);
+                exit(-1);
+            }
+
+            if(fwrite(buf, 1, quanti, file) != 0){
+                fclose(file);
+                remove(file);
+                exit(-1);
+            }
+
+            got+= quanti;
+        }
+
+        fclose(file);
+
+        char newName[BUFFER_SIZE];
+        sprintf(newName, "%s",local_file);
+        rename(fileName, newName);
+        
+        printf("FILE CREATO\n");
 
     }else if(strcmp(proto,"list") == 0){
 
     }else{
         perror("Protocollo non identificato");
-        exit(EXIT_FAILURE);
+        exit(-1);
     }
 
     exit(0);
