@@ -8,7 +8,7 @@ int send_error(int sd, const char* err){
     return -1; 
 }
 
-int recv_payload(int fd,char* dir ,char* remote, int size){
+int recv_payload(ConnBuf* c,char* dir ,char* remote, int size){
 
     char name[BUFFER_SIZE], new_name[BUFFER_SIZE];
     sprintf(name,"%s/%s.part",dir,remote);
@@ -17,7 +17,7 @@ int recv_payload(int fd,char* dir ,char* remote, int size){
     FILE* file = fopen(name, "wb");
     if(file == NULL){
         fprintf(stderr,"errore nell'apertura del file\n");
-        return send_error(fd, "ERR IO\n");
+        return send_error(c->fd, "ERR IO\n");
     }
 
     char buf[BUFFER_SIZE];
@@ -28,7 +28,7 @@ int recv_payload(int fd,char* dir ,char* remote, int size){
         if(len > size-got){
             len = size-got;
         }
-        int ret = conn_read_rest(fd, buf, len);
+        int ret = conn_read_rest(c, buf, len);
         if(ret <= 0){
             fclose(file);
             remove(name);
@@ -38,19 +38,19 @@ int recv_payload(int fd,char* dir ,char* remote, int size){
         if (fwrite(buf, 1, (size_t)ret, file) != (size_t)ret) {
             fclose(file);
             remove(name);
-            return send_error(fd, "ERR IO\n");
+            return send_error(c->fd, "ERR IO\n");
         }
         got += ret;
     }
 
     if(fclose(file) != 0){
         remove(name);
-        return send_error(fd, "ERR IO\n");
+        return send_error(c->fd, "ERR IO\n");
     }
 
     if(rename(name, new_name) != 0){
         remove(name);
-        return send_error(fd, "ERR IO\n");
+        return send_error(c->fd, "ERR IO\n");
     }
 
     return got;
@@ -84,13 +84,13 @@ int handle_upload(ConnBuf* c, char* storage_dir, char* tokens[], int num_arg){
 
     char mess[MAX_CONTROL_LINE];
     sprintf(mess, "READY\n");
-    if(send_all(c->fd, mess, strlen(mess)) != strlen(mess)){
+    if(send_all(c->fd, mess, strlen(mess)) != (ssize_t)strlen(mess)){
         perror("errore nella send");
         return -1;
     }
 
     //ricevo payload dal client
-    if(recv_payload(c->fd,storage_dir ,remote_name, size) < 0){
+    if(recv_payload(c,storage_dir ,remote_name, size) < 0){
         perror("errore nella ricezione del payload");
         return -1;
     }
@@ -122,7 +122,7 @@ int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){
 
     char mess[MAX_CONTROL_LINE];
     sprintf(mess, "DATA %d\n",size);
-    if(send_all(sd, mess, strlen(mess)) != strlen(mess)){
+    if(send_all(sd, mess, strlen(mess)) != (ssize_t)strlen(mess)){
         perror("errore nella send");
         return -1;
     }
@@ -229,7 +229,7 @@ int main(int argc, char* argv[]){
 
     char mess[MAX_CONTROL_LINE];
     sprintf(mess, "REGISTER %d\n", storage_port);
-    if(send_all(cd, mess, strlen(mess)) != strlen(mess)){
+    if(send_all(cd, mess, strlen(mess)) != (ssize_t)strlen(mess)){
         perror("errore nella send");
         exit(-1);
     }
@@ -284,7 +284,7 @@ int main(int argc, char* argv[]){
             int size = parse_integer(tokens[2]);
             char stor[MAX_CONTROL_LINE];
             sprintf(stor, "STORED %s %d\n",remote, size);
-            if(send_all(cd, stor, strlen(stor)) != strlen(stor)){
+            if(send_all(cd, stor, strlen(stor)) != (ssize_t)strlen(stor)){
                 char name[BUFFER_SIZE];
                 sprintf(name,"%s/%s",storage_dir, remote);
                 remove(name);

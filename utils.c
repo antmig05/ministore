@@ -154,7 +154,7 @@ int parse_remote_name(const char* remote){
         return -1;
     }
    
-    for(int i=0;i<strlen(remote);i++){
+    for(int i=0;i<(int)strlen(remote);i++){
         char c = remote[i];
         if( (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_')
             continue;
@@ -194,7 +194,7 @@ int recv_control_message(int fd, char* buf){
 }
 
 int parse_integer(char n[]){
-    for(int i=0;i<strlen(n);i++){
+    for(int i=0;i<(int)strlen(n);i++){
         if(n[i] < '0' || n[i] > '9'){
             return -1;
         }
