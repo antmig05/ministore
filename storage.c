@@ -256,6 +256,9 @@ int main(int argc, char* argv[]){
             perror("errore nell'accettare un client");
             exit(-1);
         }
+        //buffer di connessione con il client
+        ConnBuf c;
+        connInit(&c, new_sd);
 
         char command[MAX_CONTROL_LINE];
         if(recv_control_message(new_sd, command) < 0){

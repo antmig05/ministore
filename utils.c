@@ -5,6 +5,8 @@
 #include <netinet/in.h>
 #include <stdlib.h>
 
+#ifndef UTILS_H
+#define UTILS_H
 
 void connInit(ConnBuf* c, int fd){
     c->fd = fd;
@@ -22,7 +24,7 @@ int conn_read_line(ConnBuf* c, char* buf, int size){
         if(car != NULL){
             int len = car - start;
 
-            if(len == 0 || len+1 == MAX_CONTROL_LINE || start[len - 1] == '\r'){
+            if(len == 0 || len+1 > MAX_CONTROL_LINE || len>=size || memchr(start, '\r', len) != NULL){
                 return -1;
             }
 
@@ -49,7 +51,7 @@ int conn_read_line(ConnBuf* c, char* buf, int size){
             c->len = disp;
         }
 
-        int ret = recv(c->fd, c->buf, MAX_CONTROL_LINE - c->len, 0);
+        int ret = recv(c->fd, c->buf + c->len, MAX_CONTROL_LINE - c->len, 0);
         if(ret <= 0) return -2;
 
         c->len += ret;
@@ -78,7 +80,7 @@ int conn_read_rest(ConnBuf* c, char* buf, int size){
 }
 
 
-size_t send_all(int sd, const void* buf, size_t len){
+ssize_t send_all(int sd, const void* buf, size_t len){
     size_t sent = 0;
     while(sent < len){
         ssize_t n = send(sd, (const char*)buf + sent, len-sent, 0);
@@ -129,6 +131,7 @@ int split_command_line(char* command, char* tokens[], int max){
         if(*(sp + 1) == ' ') return -1;
         *(sp) = '\0';
         car = sp+1;        
+
     }
 
     return num_arg;
@@ -136,16 +139,27 @@ int split_command_line(char* command, char* tokens[], int max){
 
 int parse_remote_name(const char* remote){
 
-    if(strcmp(remote, ".") == 0){
+    if(remote == NULL){
         return -1;
     }
 
-    if(reg_control("[A-Za-z0-9._-]+", remote)!= 0 || reg_control("\\.part$", remote) == 0 ){
+    if(strlen(remote) > 64 || strlen(remote) <1){
         return -1;
     }
 
-    if(strstr(remote, "..") != NULL){
+    if(strcmp(remote, ".") == 0 || strstr(remote,"..") == 0){
         return -1;
+    }
+
+    if(strlen(remote) >= 5 && strcmp(remote + strlen(remote) -5, ".part") == 0){
+        return -1;
+    }
+   
+    for(int i=0;i<strlen(remote);i++){
+        char c = remote[i];
+        if( (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_')
+            continue;
+        else return -1;
     }
 
     return 0;
@@ -179,3 +193,14 @@ int recv_control_message(int fd, char* buf){
     }
     
 }
+
+int parse_integer(char n[]){
+    for(int i=0;i<strlen(n);i++){
+        if(n[i] < '0' || n[i] > '9'){
+            return -1;
+        }
+    }
+    return atoi(n);
+}
+
+#endif

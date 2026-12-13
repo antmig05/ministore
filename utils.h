@@ -38,9 +38,9 @@ void connInit(ConnBuf* c, int fd);
 int conn_read_line(ConnBuf* c, char* buf, int size);
 int conn_read_rest(ConnBuf* c, char* buf, int size);
 
+int parse_integer(char n[]);
 
-
-size_t send_all(int sd, const void* buf, size_t len);
+ssize_t send_all(int sd, const void* buf, size_t len);
 
 int recv_control_message(int fd, char* buf);
 
