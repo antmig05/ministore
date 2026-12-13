@@ -56,7 +56,7 @@ int main(int argc, char* argv[]){
         exit(-1);
     }
 
-    int size_file;
+    int size_file = 0;
     
     if(strcmp(proto,"put") == 0){
         remote_name = argv[4];
@@ -263,7 +263,7 @@ int main(int argc, char* argv[]){
         close(sc);
 
         int storage_port = parse_integer(tokens[3]);
-        if(storage_port<0 || parse_port_number(storage_connection)<0){
+        if(storage_port<0 || parse_port_number(storage_port)<0){
             fprintf(stderr, "errore porta non valida");
             exit(-1);
         }

@@ -360,7 +360,7 @@ int process_command(Connessione* c, char* command){
 
     if(c->type == CONN_STORAGE){
         if(strcmp(tokens[0], "STORED") == 0){
-            return handle_register(c, tokens, num_args);
+            return handle_stored(c, tokens, num_args);
         }
     }
 
