@@ -130,8 +130,7 @@ int split_command_line(char* command, char* tokens[], int max){
 
         if(*(sp + 1) == ' ' || *(sp + 1) == '\0') return -1;
         *(sp) = '\0';
-        car = sp+1; 
-
+        car = sp+1;
     }
 
     return num_arg;

@@ -14,11 +14,6 @@ int recv_payload(int fd,char* dir ,char* remote, int size){
     sprintf(name,"%s/%s.part",dir,remote);
     sprintf(new_name,"%s/%s",dir, remote);
 
-    struct stat info;
-    if(stat(name,&info) != -1){
-        return send_error(fd, "ERR FILE_EXISTS\n");
-    }
-
     FILE* file = fopen(name, "wb");
     if(file == NULL){
         fprintf(stderr,"errore nell'apertura del file\n");
@@ -33,7 +28,7 @@ int recv_payload(int fd,char* dir ,char* remote, int size){
         if(len > size-got){
             len = size-got;
         }
-        int ret = recv(fd, buf, len,0);
+        int ret = conn_read_rest(fd, buf, len);
         if(ret <= 0){
             fclose(file);
             remove(name);
@@ -61,39 +56,45 @@ int recv_payload(int fd,char* dir ,char* remote, int size){
     return got;
 }
 
-int handle_upload(int sd, char* storage_dir, char* tokens[], int num_arg){
+int handle_upload(ConnBuf* c, char* storage_dir, char* tokens[], int num_arg){
     if(num_arg != 3){
-        return send_error(sd, "ERR BAD_REQUEST\n");
+        return send_error(c->fd, "ERR BAD_REQUEST\n");
     }
     char* remote_name = tokens[1];
-    int size = atoi(tokens[2]);
+    int size = parse_integer(tokens[2]);
     if(parse_remote_name(remote_name) < 0){
-        return send_error(sd, "ERR INVALID_NAME\n");
+        return send_error(c->fd, "ERR INVALID_NAME\n");
     }
 
     if(size < 0 || size > MAX_FILE_SIZE){
-        return send_error(sd, "ERR INVALID_SIZE\n");
+        return send_error(c->fd, "ERR INVALID_SIZE\n");
     }
 
     struct stat info;
     if(stat(remote_name, &info) != -1){
-        return send_error(sd, "ERR FILE_EXISTS\n");
+        return send_error(c->fd, "ERR FILE_EXISTS\n");
     }
 
+    char name[BUFFER_SIZE], name_part[BUFFER_SIZE];
+    sprintf(name, "%s/%s", storage_dir, remote_name);
+    sprintf(name_part,"%s/%s.part", storage_dir,remote_name);
+    if(stat(name, &info) == 0 || stat(name_part,&info) == 0){
+        return send_error(c->fd, "ERR FILE_EXISTS");
+    }
 
     char mess[MAX_CONTROL_LINE];
     sprintf(mess, "READY\n");
-    if(send_all(sd, mess, strlen(mess)) != strlen(mess)){
+    if(send_all(c->fd, mess, strlen(mess)) != strlen(mess)){
         perror("errore nella send");
         return -1;
     }
 
     //ricevo payload dal client
-    if(recv_payload(sd,storage_dir ,remote_name, size) < 0){
+    if(recv_payload(c->fd,storage_dir ,remote_name, size) < 0){
         perror("errore nella ricezione del payload");
         return -1;
     }
-    
+
     return 0;
 }
 
@@ -137,7 +138,7 @@ int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){
             quantita = size - sent;
         }
 
-        if(fread(buf, 1, quantita, file) != 0){
+        if(fread(buf, 1, quantita, file) != (size_t)quantita){
             fclose(file);
             fprintf(stderr,"errore nella lettura da file\n");
             return -1;
@@ -261,7 +262,7 @@ int main(int argc, char* argv[]){
         connInit(&c, new_sd);
 
         char command[MAX_CONTROL_LINE];
-        if(recv_control_message(new_sd, command) < 0){
+        if(conn_read_line(&c,command, MAX_CONTROL_LINE) < 0){
             perror("errore nella recv");
             exit(-1);
         }
@@ -274,35 +275,32 @@ int main(int argc, char* argv[]){
         }
 
         if(strcmp(tokens[0], "UPLOAD") == 0){
-            if(handle_upload(new_sd, storage_dir, tokens, num_arg) < 0){
+            if(handle_upload(&c, storage_dir, tokens, num_arg) < 0){
                 close(new_sd);
                 continue;
             }
-            char* remote_name = tokens[1];
-            int size = atoi(tokens[2]);
-            char strmess[MAX_CONTROL_LINE];
-            //notifico il coordinator di aver stored il file
-            sprintf(strmess, "STORED %s %d\n", remote_name, size);
-            if(send_all(cd, strmess, strlen(strmess)) != strlen(strmess)){
-                perror("errore nella send");
-                continue;
+            //notifica al coordinator
+            char* remote = tokens[1];
+            int size = parse_integer(tokens[2]);
+            char stor[MAX_CONTROL_LINE];
+            sprintf(stor, "STORED %s %d\n",remote, size);
+            if(send_all(cd, stor, strlen(stor)) != strlen(stor)){
+                char name[BUFFER_SIZE];
+                sprintf(name,"%s/%s",storage_dir, remote);
+                remove(name);
+                send_error(c.fd, "ERR IO\n");
+                exit(-1);
+            }
+            
+            close(new_sd);
+
+            char resp[MAX_CONTROL_LINE];
+            if(recv_control_message(cd, resp) < 0){
+                exit(-1);
             }
 
-            char recvACK[MAX_CONTROL_LINE];
-            if(recv_control_message(cd, recvACK) < 0){
-                perror("errore nella recv");
-                continue;
-            }
-            printf("%s\n",recvACK);
-            if(strcmp(recvACK,"ACK") != 0){
-                fprintf(stderr,"non ho ricevuto ACK\n");
-                continue;
-            }
-
-            sprintf(strmess, "STORED %s %d\n", remote_name, size);
-            if(send_all(new_sd, strmess, strlen(strmess)) != strlen(strmess)){
-                perror("errore nella send");
-                continue;
+            if(strcmp(resp,"ACK") != 0){
+                exit(-1);
             }
 
         }else if(strcmp(tokens[0],"DOWNLOAD") == 0){
@@ -310,17 +308,7 @@ int main(int argc, char* argv[]){
                 close(new_sd);
                 continue;
             }
-            char mess[MAX_CONTROL_LINE];
-            sprintf(mess, "STORED %s %d\n", tokens[1], atoi(tokens[2]));
-            if(send_all(cd, mess, strlen(mess)) != strlen(mess)){
-                perror("errore nella send");
-                continue;
-            }
-            char resp[MAX_CONTROL_LINE];
-            if(recv_control_message(cd,resp) < 0){
-                perror("errore nella ricezione dell'ACK");
-            }
-            printf("Ricevuto: %s\n",resp);            
+                        
         }else{
             send_error(new_sd, "ERR BAD_REQUEST\n");
             close(new_sd);
