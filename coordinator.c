@@ -49,6 +49,8 @@ int send_error(int sd, const char* err){
 }
 
 int set_connection(Connessione* c, char* comm){
+    if(c->type != CONN_UNKNOWN) return 0;
+
     if(strcmp(comm, "PUT") == 0 || strcmp(comm,"GET")== 0 || strcmp(comm,"LIST")== 0){
         c->type = CONN_CLIENT;
         return 0;
@@ -70,7 +72,7 @@ int handle_put(Connessione* c, char* args[], int num_args){
         return send_error(c->fd, "ERR INVALID_NAME\n");
     }
 
-    int size = atoi(args[2]);
+    int size = parse_integer(args[2]);
 
     if(size < 0 || size > MAX_FILE_SIZE){
         return send_error(c->fd, "ERR INVALID_SIZE\n");
@@ -78,15 +80,19 @@ int handle_put(Connessione* c, char* args[], int num_args){
 
     for(int i=0;i<MAX_FILES;i++){
         if(files[i].active && strcmp(files[i].name,remote_name) == 0){
-            return send_error(c->fd, "ERR FILE_EXIST\n");
+            return send_error(c->fd, "ERR FILE_EXISTS\n");
         }
     }
 
     int storage_attivo = -1;
+    int min_id = -1;
     for(int i=0;i<MAX_STORAGE;i++){
         if(storages[i].active){
-            storage_attivo = i;
-            break;
+            if(min_id == -1) min_id = storages[i].id;
+            if(min_id > storages[i].id) {
+                min_id = storages[i].id;
+                storage_attivo = i;
+            }
         }
     }
     if(storage_attivo == -1){
@@ -113,15 +119,15 @@ int handle_get(Connessione* c, char* args[], int num_args){
         return send_error(c->fd, "ERR INVALID_NAME\n");
     }
 
-    int storage_id,size = -1;
+    int storage_id = -1,size = -1;
     for(int i=0;i<MAX_FILES;i++){
-        if(strcmp(remote_name, files[i].name) == 0){
+        if(files[i].active != 0 && strcmp(remote_name, files[i].name) == 0){
             storage_id = files[i].storage_id;
             size = files[i].size;
             break;
         }
     }
-    int porta, active = -1;
+    int porta = -1, active = -1;
     for(int i=0;i<MAX_STORAGE;i++){
         if(storages[i].active != 0 && storage_id == storages[i].id){
             porta = storages[i].port;
@@ -231,7 +237,10 @@ int handle_register(Connessione* c, char* args[], int num_args){
         return send_error(c->fd, "ERR BAD_REQUEST\n");
     }
 
-    int port = atoi(args[1]);
+    int port = parse_integer(args[1]);
+    if(port < 0){
+        return send_error(c->fd, "ERR INVALID_PORT\n");
+    }
     if(parse_port_number(port) < 0){
         return send_error(c->fd, "ERR INVALID_PORT\n");
     }
@@ -264,6 +273,13 @@ int handle_register(Connessione* c, char* args[], int num_args){
 int remove_storage(Connessione* c){
     for(int i=0;i<MAX_STORAGE;i++){
         if(c->fd == storages[i].fd){
+            //disattivo tutti i file associati a quello storage
+            for(int j=0;j<MAX_FILES;j++){
+                if(files[j].storage_id == storages[i].id){
+                    files[j].active = 0;
+                }
+            }
+
             c->storage_id = -1;
             c->type = CONN_UNKNOWN;
             storages[i].active = 0;
@@ -288,7 +304,7 @@ int handle_stored(Connessione* c, char* args[], int num_args){
         return remove_storage(c);
     }
 
-    int size = atoi(args[2]);
+    int size = parse_integer(args[2]);
     if(size < 0 || size > MAX_FILE_SIZE){
         return remove_storage(c);
     }
@@ -332,9 +348,8 @@ int process_command(Connessione* c, char* command){
         return send_error(c->fd, "ERR BAD_REQUEST\n");
     }
     
-    if(set_connection(c, tokens[0]) < 0){
+    if(set_connection(c, tokens[0]) < 0) 
         return send_error(c->fd,"ERR BAD_REQUEST\n");
-    }
 
     if(c->type == CONN_CLIENT){
         if(strcmp(tokens[0], "PUT") == 0){
@@ -378,7 +393,7 @@ int handle_message_control(Connessione* conn){
         }
 
         //messaggio pulito
-        char cmd_line[len_msg+ 1 ];
+        char cmd_line[len_msg + 1];
         memcpy(cmd_line, conn->buf, len_msg);
         cmd_line[len_msg] = '\0';
 
@@ -407,10 +422,10 @@ int main(int argc, char* argv[]){
         conn[i].fd = -1;
     }
     for(int i=0;i<MAX_STORAGE;i++){
-        storages->active = 0;
+        storages[i].active = 0;
     }
     for(int i=0;i<MAX_FILES;i++){
-        files->active = 0;
+        files[i].active = 0;
     }
 
     int coordinator_port;
@@ -419,9 +434,8 @@ int main(int argc, char* argv[]){
         exit(-1);
     }
 
-    coordinator_port = atoi(argv[1]);
-
-    if(coordinator_port <= 0 || coordinator_port > MAX_PORT){
+    coordinator_port = parse_integer(argv[1]);
+    if(coordinator_port < 0 || parse_port_number(coordinator_port) < 0){
         fprintf(stderr,"Numero di porta non valida\n");
         exit(-1);
     }
@@ -440,6 +454,7 @@ int main(int argc, char* argv[]){
         exit(-1);
     }
 
+    //setto SO_REUSEADDR per far ripartire i processi sulle stesse porte
     int opt = 1;
     if (setsockopt(sd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1) {
         perror("setsockopt");
@@ -472,7 +487,7 @@ int main(int argc, char* argv[]){
         }
 
         if(FD_ISSET(sd,&read_fds)){
-            socklen_t length = sizeof(&cl_addr);
+            socklen_t length = sizeof(cl_addr);
             int new_sd = accept(sd, (struct sockaddr*)&cl_addr,&length);
             if(new_sd >= 0){
                 if(add_conn(conn, new_sd) == 0){
@@ -493,6 +508,13 @@ int main(int argc, char* argv[]){
                 //chiudo la connessione, DEVO TOGLIERLO DAL FD_SET
                 FD_CLR(fd, &master_set);
                 close(fd);
+                if(conn[i].type == CONN_STORAGE){
+                    remove_storage(&conn[i]);
+                }
+                conn[i].fd = -1;
+                conn[i].storage_id = -1;
+                conn[i].type = CONN_UNKNOWN;
+                conn[i].len = 0;
             }
         }
        
