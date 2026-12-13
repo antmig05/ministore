@@ -292,17 +292,32 @@ int main(int argc, char* argv[]){
                 exit(-1);
             }
             
-            close(new_sd);
-
             char resp[MAX_CONTROL_LINE];
             if(recv_control_message(cd, resp) < 0){
+                char name[BUFFER_SIZE];
+                sprintf(name,"%s/%s",storage_dir, remote);
+                remove(name);
+                send_error(c.fd, "ERR IO\n");
                 exit(-1);
             }
 
             if(strcmp(resp,"ACK") != 0){
+                char name[BUFFER_SIZE];
+                sprintf(name,"%s/%s",storage_dir, remote);
+                remove(name);
+                send_error(c.fd, "ERR IO\n");
                 exit(-1);
             }
 
+            //messaggio di stored al client
+
+            if(send_all(c.fd, stor, strlen(stor)) != (ssize_t)strlen(stor)){
+                close(new_sd);
+                continue;
+            }
+            
+
+            close(new_sd);
         }else if(strcmp(tokens[0],"DOWNLOAD") == 0){
             if(handle_download(new_sd, storage_dir, tokens, num_arg) < 0){
                 close(new_sd);

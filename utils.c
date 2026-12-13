@@ -146,7 +146,7 @@ int parse_remote_name(const char* remote){
         return -1;
     }
 
-    if(strcmp(remote, ".") == 0 || strstr(remote,"..") == 0){
+    if(strcmp(remote, ".") == 0 || strstr(remote,"..") != NULL){
         return -1;
     }
 
