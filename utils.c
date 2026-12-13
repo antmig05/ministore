@@ -183,7 +183,12 @@ int parse_integer(char n[]){
             return -1;
         }
     }
-    int val = atoi(n);
 
-    return val;
+    char *end = NULL;
+	unsigned long long val = strtoull(n, &end, 10);
+	if (*end != '\0' || val > INT_MAX) {
+	   return -1;
+	}
+
+    return (int)val;
 }
