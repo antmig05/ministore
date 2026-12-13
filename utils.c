@@ -6,13 +6,85 @@
 #include <stdlib.h>
 
 
+void connInit(ConnBuf* c, int fd){
+    c->fd = fd;
+    c->len = 0; //byte nel buffer letti
+    c->pos = 0; //byte nel buffer consumati (es. ho letto un comando intero con \n)
+}
+
+int conn_read_line(ConnBuf* c, char* buf, int size){
+
+    while(1){
+        int disp = c->len - c->pos; //disponibili da leggere
+        char* start = c->buf + c->pos; //da dove posso leggere
+        char* car = memchr(start, '\n', disp); //riferimento al carattere di \n
+        //questo si fa quando si ha qualcosa nel buffer ancora da leggere (tipo se mi arrivano più comandi nel buffer contemporaneamente)
+        if(car != NULL){
+            int len = car - start;
+
+            if(len == 0 || len+1 == MAX_CONTROL_LINE || start[len - 1] == '\r'){
+                return -1;
+            }
+
+            memcpy(buf, start, len);
+            buf[len] = '\0';
+
+            c->pos += len + 1;
+            if(c->pos == c->len){
+                c->pos = 0;
+                c->len = 0;
+            }
+
+            return 0;
+        }
+
+        if(disp >= MAX_CONTROL_LINE){
+            return -1;
+        }
+
+        if(c->pos > 0){
+            //compatto il buffer perchè ho letto roba
+            memmove(c->buf,start, disp);
+            c->pos = 0;
+            c->len = disp;
+        }
+
+        int ret = recv(c->fd, c->buf, MAX_CONTROL_LINE - c->len, 0);
+        if(ret <= 0) return -2;
+
+        c->len += ret;
+    }
+}
+
+int conn_read_rest(ConnBuf* c, char* buf, int size){
+    //sono presenti dati nel buffer ancora non letti
+    if(c->pos < c->len){
+       int len = size;
+       if(len > c->len - c->pos){
+            len = c->len - c->pos;
+       }
+       memcpy(buf, c->buf + c->pos, len);
+       c->pos += len;
+       if(c->pos == c->len){
+            c->pos = 0;
+            c->len = 0;
+       }
+       return len;
+    }
+
+    int ret = recv(c->fd, buf, size, 0);
+    if(ret <= 0)return -1;
+    return ret;
+}
+
+
 size_t send_all(int sd, const void* buf, size_t len){
     size_t sent = 0;
     while(sent < len){
         ssize_t n = send(sd, (const char*)buf + sent, len-sent, 0);
         if(n <= 0){
             perror("errore nella send");
-            exit(EXIT_FAILURE);
+            return -1;
         }
         sent += n;
     }
@@ -24,7 +96,7 @@ int reg_control(const char* reg, const char* str){
     regex_t regex;
     if(regcomp(&regex,reg,REG_EXTENDED) != 0){
         perror("Regex non creata");
-        exit(EXIT_FAILURE);
+        return -1;
     }
 
     int ret = regexec(&regex, str, 0,NULL,0);

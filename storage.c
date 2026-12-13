@@ -1,4 +1,6 @@
 #include "utils.h"
+#include <signal.h>
+
 
 
 int send_error(int sd, const char* err){
@@ -161,6 +163,7 @@ int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){
 
 
 int main(int argc, char* argv[]){
+    signal(SIGPIPE, SIG_IGN);
 
     if(argc != 4){
         fprintf(stderr,"Argomenti non validi");
@@ -207,7 +210,6 @@ int main(int argc, char* argv[]){
         exit(-1);
     }
 
-
     struct sockaddr_in cord_add;
     int cd = socket(AF_INET,SOCK_STREAM,0);
     cord_add.sin_family = AF_INET;
@@ -245,7 +247,6 @@ int main(int argc, char* argv[]){
     }
 
     
-
     //parte di gestione dei client sequenziale...
 
     while(1){

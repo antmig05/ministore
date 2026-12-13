@@ -12,6 +12,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
+
 #define BUFFER_SIZE 4096
 #define MAX_FILE_SIZE 10485760
 #define MAX_PORT 65535
@@ -26,6 +27,16 @@
 #define CONN_CLIENT 2
 #define CONN_UNKNOWN 0
 
+typedef struct{
+    int fd;
+    char buf[BUFFER_SIZE];
+    int len;
+    int pos;
+}ConnBuf;
+
+void connInit(ConnBuf* c, int fd);
+int conn_read_line(ConnBuf* c, char* buf, int size);
+int conn_read_rest(ConnBuf* c, char* buf, int size);
 
 
 
