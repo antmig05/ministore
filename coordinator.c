@@ -102,7 +102,7 @@ int handle_put(Connessione* c, char* args[], int num_args){
     char buf[MAX_CONTROL_LINE];
     sprintf(buf, "STORE %d 127.0.0.1 %d\n", storages[storage_attivo].id, storages[storage_attivo].port);
     size_t len = strlen(buf);
-    if(send_all(c->fd, buf, len) != len){
+    if(send_all(c->fd, buf, len) != (ssize_t)len){
         perror("errore nella send");
         return -1;
     }
@@ -145,7 +145,7 @@ int handle_get(Connessione* c, char* args[], int num_args){
     char mess[MAX_CONTROL_LINE];
     sprintf(mess, "FOUND %d 127.0.0.1 %d %d\n", storage_id, porta, size);
 
-    if(send_all(c->fd, mess, strlen(mess)) != (size_t)strlen(mess)){
+    if(send_all(c->fd, mess, strlen(mess)) != (ssize_t)strlen(mess)){
         perror("errore nella send");
         return -1;
     }
@@ -206,7 +206,7 @@ int handle_list(Connessione* c, int num_args){
 
     char n_file[MAX_CONTROL_LINE];
     sprintf(n_file, "FILES %d\n", num_f);
-    if(send_all(c->fd, n_file,strlen(n_file)) != strlen(n_file)){
+    if(send_all(c->fd, n_file,strlen(n_file)) != (ssize_t)strlen(n_file)){
         perror("errore nella send");
         return -1;
     }
@@ -214,7 +214,7 @@ int handle_list(Connessione* c, int num_args){
     for(struct elem* q = list; q != NULL; q = q->pun){
         char el[MAX_CONTROL_LINE];
         sprintf(el, "FILE %s %d %d\n", q->f->name,q->f->size,q->f->storage_id);
-        if(send_all(c->fd, el, strlen(el)) != strlen(el)){
+        if(send_all(c->fd, el, strlen(el)) != (ssize_t)strlen(el)){
             perror("errore nella send");
             return -1;
         }
@@ -224,7 +224,7 @@ int handle_list(Connessione* c, int num_args){
 
     char end[MAX_CONTROL_LINE];
     sprintf(end,"END\n");
-    if(send_all(c->fd, end, strlen(end)) != strlen(end)){
+    if(send_all(c->fd, end, strlen(end)) != (ssize_t)strlen(end)){
         perror("errore nella send");
         return -1;
     }
@@ -263,7 +263,7 @@ int handle_register(Connessione* c, char* args[], int num_args){
 
     char mess[MAX_CONTROL_LINE];
     sprintf(mess, "REGISTERED %d\n", next_storage_id++);
-    if(send_all(c->fd, mess, strlen(mess)) != strlen(mess)){
+    if(send_all(c->fd, mess, strlen(mess)) != (ssize_t)strlen(mess)){
         perror("errore nella send");
         return -1;
     }
@@ -332,7 +332,7 @@ int handle_stored(Connessione* c, char* args[], int num_args){
 
     char mess[MAX_CONTROL_LINE];
     sprintf(mess, "ACK\n");
-    if(send_all(c->fd, mess, strlen(mess)) != strlen(mess)){
+    if(send_all(c->fd, mess, strlen(mess)) != (ssize_t)strlen(mess)){
         perror("errore nella send");
         return -1;
     }

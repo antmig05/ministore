@@ -147,7 +147,7 @@ int main(int argc, char* argv[]){
 
         char mess[MAX_CONTROL_LINE];
         sprintf(mess, "UPLOAD %s %d\n",remote_name, size_file);
-        if(send_all(sock_stor, mess, strlen(mess)) != strlen(mess)){
+        if(send_all(sock_stor, mess, strlen(mess)) != (ssize_t)strlen(mess)){
             perror("errore nella send");
             close(sock_stor);
             exit(-1);
