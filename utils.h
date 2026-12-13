@@ -11,7 +11,10 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <limits.h>
 
+#ifndef UTILS_H
+#define UTILS_H
 
 #define BUFFER_SIZE 4096
 #define MAX_FILE_SIZE 10485760
@@ -53,3 +56,5 @@ int parse_remote_name(const char* remote);
 int split_command_line(char* command, char* tokens[], int max);
 
 int parse_port_number(int port);
+
+#endif

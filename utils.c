@@ -5,8 +5,6 @@
 #include <netinet/in.h>
 #include <stdlib.h>
 
-#ifndef UTILS_H
-#define UTILS_H
 
 void connInit(ConnBuf* c, int fd){
     c->fd = fd;
@@ -94,25 +92,6 @@ ssize_t send_all(int sd, const void* buf, size_t len){
 }
 
 
-int reg_control(const char* reg, const char* str){
-    regex_t regex;
-    if(regcomp(&regex,reg,REG_EXTENDED) != 0){
-        perror("Regex non creata");
-        return -1;
-    }
-
-    int ret = regexec(&regex, str, 0,NULL,0);
-    return ret;
-}
-
-int check_port(int port){
-    if(port < 1 || port > MAX_PORT){
-        return -1;
-    }
-    return 0;
-}
-
-
 int split_command_line(char* command, char* tokens[], int max){
     if(strlen(command) == 0 || command[0] == ' '){
         return -1;
@@ -194,12 +173,21 @@ int recv_control_message(int fd, char* buf){
 }
 
 int parse_integer(char n[]){
+
+    if(n == NULL || n[0] == '\0'){
+        return -1;
+    }
+
     for(int i=0;i<(int)strlen(n);i++){
         if(n[i] < '0' || n[i] > '9'){
             return -1;
         }
     }
+    int val = atoi(n);
+
+    if(val > INT_MAX){
+        return -1;
+    }
+
     return atoi(n);
 }
-
-#endif

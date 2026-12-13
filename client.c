@@ -36,8 +36,8 @@ int main(int argc, char* argv[]){
         exit(-1);
     }
 
-    coordinator_port = atoi(argv[1]);
-    if(check_port(coordinator_port) == -1){
+    coordinator_port = parse_integer(argv[1]);
+    if(coordinator_port == -1){
         perror("porta non valida");
         exit(-1);
     }

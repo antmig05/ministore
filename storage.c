@@ -71,15 +71,11 @@ int handle_upload(ConnBuf* c, char* storage_dir, char* tokens[], int num_arg){
     }
 
     struct stat info;
-    if(stat(remote_name, &info) != -1){
-        return send_error(c->fd, "ERR FILE_EXISTS\n");
-    }
-
     char name[BUFFER_SIZE], name_part[BUFFER_SIZE];
     sprintf(name, "%s/%s", storage_dir, remote_name);
     sprintf(name_part,"%s/%s.part", storage_dir,remote_name);
     if(stat(name, &info) == 0 || stat(name_part,&info) == 0){
-        return send_error(c->fd, "ERR FILE_EXISTS");
+        return send_error(c->fd, "ERR FILE_EXISTS\n");
     }
 
     char mess[MAX_CONTROL_LINE];
@@ -120,6 +116,12 @@ int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){
 
     int size = info.st_size;
 
+
+    FILE *file = fopen(location, "rb");
+    if(file == NULL){
+        return send_error(sd, "ERR IO\n");
+    }
+
     char mess[MAX_CONTROL_LINE];
     sprintf(mess, "DATA %d\n",size);
     if(send_all(sd, mess, strlen(mess)) != (ssize_t)strlen(mess)){
@@ -127,7 +129,7 @@ int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){
         return -1;
     }
 
-    FILE *file = fopen(location, "rb");
+    
 
     int sent = 0;
     char buf[BUFFER_SIZE];
@@ -144,7 +146,7 @@ int handle_download(int sd, char* storage_dir, char* tokens[], int num_arg){
             return -1;
         }
 
-        int s = send(sd, buf, quantita, 0);
+        int s = send_all(sd, buf, quantita);
         if(s < 0 || s != quantita){
             perror("errore nella send");
             fclose(file);
@@ -201,6 +203,12 @@ int main(int argc, char* argv[]){
         exit(-1);
     }
 
+    int opt = 1;
+    if (setsockopt(sd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1) {
+        perror("setsockopt");
+	    exit(-1);
+	}
+
     if(bind(sd,(struct sockaddr*)&sv_addr,sizeof(sv_addr)) == -1){
         perror("errore nella bind");
         exit(-1);
@@ -250,84 +258,114 @@ int main(int argc, char* argv[]){
     
     //parte di gestione dei client sequenziale...
 
+    fd_set master_fd, read_fd;
+    FD_ZERO(&master_fd);
+    FD_SET(sd, &master_fd);
+    FD_SET(cd,&master_fd);
+    int max_fd = (sd > cd) ? sd : cd;
+
     while(1){
-        socklen_t length = sizeof(cl_addr);
-        int new_sd = accept(sd, (struct sockaddr*)&cl_addr, &length);
-        if(new_sd == -1){
-            perror("errore nell'accettare un client");
-            exit(-1);
-        }
-        //buffer di connessione con il client
-        ConnBuf c;
-        connInit(&c, new_sd);
+        read_fd = master_fd;
 
-        char command[MAX_CONTROL_LINE];
-        if(conn_read_line(&c,command, MAX_CONTROL_LINE) < 0){
-            perror("errore nella recv");
-            exit(-1);
-        }
-        printf("Client mi ha inviato: %s\n", command);
-        char* tokens[5];
-        int num_arg = 0;
-        if((num_arg = split_command_line(command, tokens, 5)) < 0){
-            fprintf(stderr, "errore nel parsing dei comandi");
+        //aggiungo la select per verificare quando il coordinator chiude la connessione, quindi chiudo la socket in ascolto sui client
+        if(select(max_fd + 1, &read_fd, NULL, NULL, NULL) < 0){
+            perror("errore nella select");
             exit(-1);
         }
 
-        if(strcmp(tokens[0], "UPLOAD") == 0){
-            if(handle_upload(&c, storage_dir, tokens, num_arg) < 0){
-                close(new_sd);
-                continue;
-            }
-            //notifica al coordinator
-            char* remote = tokens[1];
-            int size = parse_integer(tokens[2]);
-            char stor[MAX_CONTROL_LINE];
-            sprintf(stor, "STORED %s %d\n",remote, size);
-            if(send_all(cd, stor, strlen(stor)) != (ssize_t)strlen(stor)){
-                char name[BUFFER_SIZE];
-                sprintf(name,"%s/%s",storage_dir, remote);
-                remove(name);
-                send_error(c.fd, "ERR IO\n");
-                exit(-1);
-            }
-            
-            char resp[MAX_CONTROL_LINE];
-            if(recv_control_message(cd, resp) < 0){
-                char name[BUFFER_SIZE];
-                sprintf(name,"%s/%s",storage_dir, remote);
-                remove(name);
-                send_error(c.fd, "ERR IO\n");
-                exit(-1);
-            }
-
-            if(strcmp(resp,"ACK") != 0){
-                char name[BUFFER_SIZE];
-                sprintf(name,"%s/%s",storage_dir, remote);
-                remove(name);
-                send_error(c.fd, "ERR IO\n");
-                exit(-1);
-            }
-
-            //messaggio di stored al client
-
-            if(send_all(c.fd, stor, strlen(stor)) != (ssize_t)strlen(stor)){
-                close(new_sd);
-                continue;
-            }
-            
-
-            close(new_sd);
-        }else if(strcmp(tokens[0],"DOWNLOAD") == 0){
-            if(handle_download(new_sd, storage_dir, tokens, num_arg) < 0){
-                close(new_sd);
-                continue;
-            }
-                        
-        }else{
-            send_error(new_sd, "ERR BAD_REQUEST\n");
-            close(new_sd);
+        if(FD_ISSET(cd, &read_fd)){
+            //il coordinator ha chiuso la connessione
+            close(sd);
+            close(cd);
+            exit(-1);
         }
+
+        if(FD_ISSET(sd, &read_fd)){
+            socklen_t length = sizeof(cl_addr);
+            int new_sd = accept(sd, (struct sockaddr*)&cl_addr, &length);
+            if(new_sd == -1){
+                perror("errore nell'accettare un client");
+                exit(-1);
+            }
+            //buffer di connessione con il client
+            ConnBuf c;
+            connInit(&c, new_sd);
+            int ret;
+
+            char command[MAX_CONTROL_LINE];
+            ret = conn_read_line(&c,command, MAX_CONTROL_LINE);
+            if(ret == -1){
+                send_error(new_sd, "ERR BAD_REQUEST\n");
+                close(new_sd);
+                continue;
+            }
+            if(ret == -2){
+                close(new_sd);
+                continue;
+            }
+            printf("Client mi ha inviato: %s\n", command);
+            char* tokens[5];
+            int num_arg = 0;
+            if((num_arg = split_command_line(command, tokens, 5)) == -1){
+                send_error(new_sd, "ERR BAD_REQUEST\n");
+                close(new_sd);
+                continue;
+            }
+
+            if(strcmp(tokens[0], "UPLOAD") == 0){
+                if(handle_upload(&c, storage_dir, tokens, num_arg) < 0){
+                    close(new_sd);
+                    continue;
+                }
+                //notifica al coordinator STORED
+                char* remote = tokens[1];
+                int size = parse_integer(tokens[2]);
+                char stor[MAX_CONTROL_LINE];
+                sprintf(stor, "STORED %s %d\n",remote, size);
+                if(send_all(cd, stor, strlen(stor)) != (ssize_t)strlen(stor)){
+                    char name[BUFFER_SIZE];
+                    sprintf(name,"%s/%s",storage_dir, remote);
+                    remove(name);
+                    send_error(c.fd, "ERR IO\n");
+                    exit(-1);
+                }
+                
+                char resp[MAX_CONTROL_LINE];
+                if(recv_control_message(cd, resp) < 0){
+                    char name[BUFFER_SIZE];
+                    sprintf(name,"%s/%s",storage_dir, remote);
+                    remove(name);
+                    send_error(c.fd, "ERR IO\n");
+                    exit(-1);
+                }
+
+                if(strcmp(resp,"ACK") != 0){
+                    char name[BUFFER_SIZE];
+                    sprintf(name,"%s/%s",storage_dir, remote);
+                    remove(name);
+                    send_error(c.fd, "ERR IO\n");
+                    exit(-1);
+                }
+
+                //messaggio di stored al client
+                if(send_all(c.fd, stor, strlen(stor)) != (ssize_t)strlen(stor)){
+                    close(new_sd);
+                    continue;
+                }
+
+                close(new_sd);
+            }else if(strcmp(tokens[0],"DOWNLOAD") == 0){
+                if(handle_download(new_sd, storage_dir, tokens, num_arg) < 0){
+                    close(new_sd);
+                    continue;
+                }
+                close(new_sd); 
+            }else{
+                send_error(new_sd, "ERR BAD_REQUEST\n");
+                close(new_sd);
+            }
+        }
+        
 
     }
 
