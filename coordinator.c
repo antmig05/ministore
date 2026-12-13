@@ -48,18 +48,6 @@ int send_error(int sd, const char* err){
     return -1; //SEGNALO CHE È POSSIBILE CHIUDERE LA CONNESSIONE
 }
 
-int set_connection(Connessione* c, char* comm){
-    if(c->type != CONN_UNKNOWN) return 0;
-
-    if(strcmp(comm, "PUT") == 0 || strcmp(comm,"GET")== 0 || strcmp(comm,"LIST")== 0){
-        c->type = CONN_CLIENT;
-        return 0;
-    }else if(strcmp(comm, "REGISTER") == 0 || strcmp(comm,"STORED") == 0){
-        c->type = CONN_STORAGE;
-        return 0;
-    }
-    return -1;
-}
 
 int handle_put(Connessione* c, char* args[], int num_args){
     if(num_args != 3){
@@ -88,8 +76,7 @@ int handle_put(Connessione* c, char* args[], int num_args){
     int min_id = -1;
     for(int i=0;i<MAX_STORAGE;i++){
         if(storages[i].active){
-            if(min_id == -1) min_id = storages[i].id;
-            if(min_id > storages[i].id) {
+            if(storage_attivo == -1 || min_id > storages[i].id) {
                 min_id = storages[i].id;
                 storage_attivo = i;
             }
@@ -270,7 +257,7 @@ int handle_register(Connessione* c, char* args[], int num_args){
     return 0;
 }
 
-int remove_storage(Connessione* c){
+void remove_storage(Connessione* c){
     for(int i=0;i<MAX_STORAGE;i++){
         if(c->fd == storages[i].fd){
             //disattivo tutti i file associati a quello storage
@@ -290,23 +277,25 @@ int remove_storage(Connessione* c){
             break;
         }
     }
-    return send_error(c->fd, "ERR BAD_REQUEST\n");
 }
 
 int handle_stored(Connessione* c, char* args[], int num_args){
 
     if(num_args != 3){
-        return remove_storage(c);
+        remove_storage(c);
+        return send_error(c->fd,"ERR BAD_REQUEST\n");
     }
 
     char* remote = args[1];
     if(parse_remote_name(remote) < 0){
-        return remove_storage(c);
+        remove_storage(c);
+        return send_error(c->fd,"ERR BAD_REQUEST\n");
     }
 
     int size = parse_integer(args[2]);
     if(size < 0 || size > MAX_FILE_SIZE){
-        return remove_storage(c);
+        remove_storage(c);
+        return send_error(c->fd,"ERR BAD_REQUEST\n");
     }
 
     int storage_id = -1;
@@ -317,7 +306,8 @@ int handle_stored(Connessione* c, char* args[], int num_args){
         }
     }
     if(storage_id == -1){
-        return remove_storage(c);
+        remove_storage(c);
+        return send_error(c->fd,"ERR BAD_REQUEST\n");
     }
 
     for(int i=0;i<MAX_FILES;i++){
@@ -348,28 +338,33 @@ int process_command(Connessione* c, char* command){
         return send_error(c->fd, "ERR BAD_REQUEST\n");
     }
     
-    if(set_connection(c, tokens[0]) < 0) 
-        return send_error(c->fd,"ERR BAD_REQUEST\n");
-
-    if(c->type == CONN_CLIENT){
+    if(c->type == CONN_UNKNOWN){
         if(strcmp(tokens[0], "PUT") == 0){
+            c->type = CONN_CLIENT;
             return handle_put(c, tokens, num_args);
         }else if(strcmp(tokens[0], "GET") == 0){
+            c->type = CONN_CLIENT;
             return handle_get(c, tokens, num_args);
         }else if(strcmp(tokens[0], "LIST") == 0){
+            c->type = CONN_CLIENT;
             return handle_list(c, num_args);
         }
-    }else if(c->type == CONN_STORAGE){
-        if(strcmp(tokens[0], "REGISTER") == 0){
+        else if(strcmp(tokens[0], "REGISTER") == 0){
+            c->type = CONN_STORAGE;
             return handle_register(c, tokens, num_args);
-        }else if(strcmp(tokens[0], "STORED") == 0){
-            return handle_stored(c, tokens, num_args);
         }
-    }else{
-        return send_error(c->fd, "ERR BAD_REQUEST\n");
+        else{
+            return send_error(c->fd, "ERR BAD_REQUEST\n");
+        }
     }
 
-    return 0;
+    if(c->type == CONN_STORAGE){
+        if(strcmp(tokens[0], "STORED") == 0){
+            return handle_register(c, tokens, num_args);
+        }
+    }
+
+    return send_error(c->fd, "ERR BAD_REQUEST\n");
 }
 
 

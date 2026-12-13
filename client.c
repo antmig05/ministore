@@ -24,7 +24,14 @@ int storage_connection(int storage_port){
     return sd;
 }
 
-
+int check_args(char* proto,int arg){
+    if(strcmp(proto, "put") == 0 || strcmp(proto, "get") == 0){
+        if(arg != 5) return -1;
+    }else if(strcmp(proto, "list") == 0){
+        if(arg != 3) return -1;
+    }
+    return 0;
+}
 
 int main(int argc, char* argv[]){
     int coordinator_port;
@@ -44,17 +51,44 @@ int main(int argc, char* argv[]){
     printf("Coordinator port: %d\n",coordinator_port);
 
     char* proto = argv[2];
-    if(strcmp(proto,"list") != 0){
-        if(argc < 5){
-            perror("Argomenti mancanti");
+    if(check_args(proto, argc) < 0){
+        fprintf(stderr, "errore: argomenti mancanti");
+        exit(-1);
+    }
+
+    int size_file;
+    
+    if(strcmp(proto,"put") == 0){
+        remote_name = argv[4];
+        local_file = argv[3];
+        if(parse_remote_name(remote_name) < 0){
+            fprintf(stderr,"errore nome non valido");
             exit(-1);
         }
+        struct stat info;
+        if(stat(local_file,&info) == -1){
+            fprintf(stderr, "localfile inesistente");
+            exit(-1);
+        }
+        size_file = info.st_size;
+        if(size_file < 0 || size_file > MAX_FILE_SIZE){
+            fprintf(stderr, "dimensione errata del localfile");
+            exit(-1);
+        }
+    }else if(strcmp(proto, "get")==0){
+        remote_name = argv[3];
+        local_file = argv[4];
+
+        if(parse_remote_name(remote_name) < 0){
+            fprintf(stderr,"errore nome non valido");
+            exit(-1);
+        }
+
+    }else if(strcmp(proto,"list")!=0){
+        fprintf(stderr,"errore: protocollo non riconosciuto");
+        exit(-1);
     }
-    else{
-        remote_name = NULL;
-        local_file = NULL;
-    }
-    
+
     int sc = socket(AF_INET,SOCK_STREAM,0);
     struct sockaddr_in sv_addr;
     memset(&sv_addr, 0, sizeof(sv_addr));
@@ -74,34 +108,7 @@ int main(int argc, char* argv[]){
     ConnBuf cord_buf;
     connInit(&cord_buf, sc);
     if(strcmp(proto,"put") == 0){
-
-        if(argc != 5){
-            fprintf(stderr,"argomenti non validi");
-            exit(-1);
-        }
-
-        remote_name = argv[4];
-        local_file = argv[3];
-        printf("Azione: %s\n",proto);
-        struct stat info;
-        if(stat(local_file,&info) == -1){
-            perror("File non esistente");
-            exit(-1);
-        }
-        int size_file = info.st_size;
-
-        if(size_file < 0 || size_file > MAX_FILE_SIZE){
-            perror("Dimensione errata del file");
-            exit(-1);
-        }
-
-        printf("Local file: %s, size: %d \n",local_file,size_file);
         
-        if(parse_remote_name(remote_name) < 0){
-            fprintf(stderr,"errore nome remoto non valido");
-            exit(-1);
-        }
-
         char buf[MAX_CONTROL_LINE];
         snprintf(buf, MAX_CONTROL_LINE, "PUT %s %d\n",remote_name, size_file);
         if(send_all(sc, buf, strlen(buf)) != (ssize_t)strlen(buf)){
@@ -225,20 +232,7 @@ int main(int argc, char* argv[]){
 
     }else if(strcmp(proto,"get") == 0){
 
-        if(argc != 5){
-            fprintf(stderr,"argomenti non validi");
-            exit(-1);
-        }
-
-        remote_name = argv[3];
-        local_file = argv[4];
-
         int ret_val;
-
-        if(parse_remote_name(remote_name) < 0){
-            fprintf(stderr,"errore nome remoto non valido");
-            exit(-1);
-        }
 
         char getMsg[MAX_CONTROL_LINE];
         sprintf(getMsg, "GET %s\n",remote_name);
@@ -266,11 +260,22 @@ int main(int argc, char* argv[]){
             exit(-1);
         }
 
-        int storage_port = atoi(tokens[3]);
-        int size = atoi(tokens[4]);
+        close(sc);
+
+        int storage_port = parse_integer(tokens[3]);
+        if(storage_port<0 || parse_port_number(storage_connection)<0){
+            fprintf(stderr, "errore porta non valida");
+            exit(-1);
+        }
+        int size = parse_integer(tokens[4]);
+        if(size < 0){
+            fprintf(stderr,"intero non valido");
+            exit(-1);
+        }
 
         int sock_stor = storage_connection(storage_port);
         if(sock_stor < 0){
+            perror("errore nella creazione della socket");
             exit(-1);
         }
 
@@ -361,11 +366,6 @@ int main(int argc, char* argv[]){
         close(sock_stor);
 
     }else if(strcmp(proto,"list") == 0){
-
-        if(argc != 3){
-            fprintf(stderr,"argomenti non validi");
-            exit(-1);
-        }
         int ret_val;
 
         char listMsg[MAX_CONTROL_LINE];
@@ -432,10 +432,6 @@ int main(int argc, char* argv[]){
 
         close(sc);
 
-    }else{
-        perror("Protocollo non identificato");
-        close(sc);
-        exit(-1);
     }
 
     exit(0);
