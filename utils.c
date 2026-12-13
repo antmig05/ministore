@@ -185,9 +185,5 @@ int parse_integer(char n[]){
     }
     int val = atoi(n);
 
-    if(val > INT_MAX){
-        return -1;
-    }
-
-    return atoi(n);
+    return val;
 }

@@ -37,7 +37,7 @@ int main(int argc, char* argv[]){
     }
 
     coordinator_port = parse_integer(argv[1]);
-    if(coordinator_port == -1){
+    if(coordinator_port == -1 || parse_port_number(coordinator_port) < 0){
         perror("porta non valida");
         exit(-1);
     }
@@ -71,7 +71,15 @@ int main(int argc, char* argv[]){
         exit(-1);
     }
 
+    ConnBuf cord_buf;
+    connInit(&cord_buf, sc);
     if(strcmp(proto,"put") == 0){
+
+        if(argc != 5){
+            fprintf(stderr,"argomenti non validi");
+            exit(-1);
+        }
+
         remote_name = argv[4];
         local_file = argv[3];
         printf("Azione: %s\n",proto);
@@ -96,13 +104,22 @@ int main(int argc, char* argv[]){
 
         char buf[MAX_CONTROL_LINE];
         snprintf(buf, MAX_CONTROL_LINE, "PUT %s %d\n",remote_name, size_file);
-        send_all(sc, buf, strlen(buf));
+        if(send_all(sc, buf, strlen(buf)) != (ssize_t)strlen(buf)){
+            fprintf(stderr,"errore nel send del messaggio");
+            close(sc);
+            exit(-1);
+        }
         
-
         char mess_control[BUFFER_SIZE];
-        int rec = recv(sc, mess_control, MAX_CONTROL_LINE, 0);
-        mess_control[rec] = '\0';
+        int rec = conn_read_line(&cord_buf, mess_control, MAX_CONTROL_LINE);
+        if(rec < 0){
+            fprintf(stderr,"errore nella ricezione del messaggio");
+            close(sc);
+            exit(-1);
+        }
         printf("Ricevuto dal coord: %s",mess_control);
+
+        close(sc);
 
         //ora connessione con lo storage dato dal coordinator
         char* tokens[5];
@@ -110,21 +127,37 @@ int main(int argc, char* argv[]){
             fprintf(stderr, "errore nello split del messaggio");
             exit(-1);
         }
+        if(strcmp(tokens[0],"STORE") != 0){
+            fprintf(stderr,"errore risposta non valida");
+            exit(-1);
+        }
 
-        int storage_port = atoi(tokens[3]);
+        int storage_port = parse_integer(tokens[3]);
+        if(parse_port_number(storage_port) < 0){
+            fprintf(stderr,"errore invalid port");
+            exit(-1);
+        }
 
+        
         int sock_stor = storage_connection(storage_port);
+        int ret_val;
+
+        ConnBuf stor_buf;
+        connInit(&stor_buf, sock_stor);
 
         char mess[MAX_CONTROL_LINE];
         sprintf(mess, "UPLOAD %s %d\n",remote_name, size_file);
         if(send_all(sock_stor, mess, strlen(mess)) != strlen(mess)){
             perror("errore nella send");
+            close(sock_stor);
             exit(-1);
         }
 
         char resp[MAX_CONTROL_LINE];
-        if(recv_control_message(sock_stor, resp) < 0){
-            perror("errore nella ricezione");
+        ret_val = conn_read_line(&stor_buf, resp, MAX_CONTROL_LINE);
+        if(ret_val < 0){
+            perror("errore nella ricezione del messaggio");
+            close(sock_stor);
             exit(-1);
         }
 
@@ -135,6 +168,12 @@ int main(int argc, char* argv[]){
         }
 
         FILE* file = fopen(local_file, "rb");
+        if(file == NULL){
+            fprintf(stderr, "errore nell'apertura del file");
+            close(sock_stor);
+            exit(-1);
+        }
+
         int sent = 0;
         char buf_send[BUFFER_SIZE];
 
@@ -150,7 +189,7 @@ int main(int argc, char* argv[]){
                 exit(-1);
             }
 
-            int s = send(sock_stor, buf_send, quantita, 0);
+            int s = send_all(sock_stor, buf_send, quantita);
             if(s < 0 || s != quantita){
                 perror("errore nella send");
                 fclose(file);
@@ -164,15 +203,17 @@ int main(int argc, char* argv[]){
             exit(-1);
         }
 
-        if(recv_control_message(sock_stor, resp) < 0){
-            perror("errore nella ricezione");
+        ret_val = conn_read_line(&stor_buf, resp, MAX_CONTROL_LINE);
+        if(ret_val < 0){
+            fprintf(stderr,"errore nella ricezione del messaggio");
+            close(sock_stor);
             exit(-1);
         }
 
         printf("Ricevuto dallo storage: %s\n", resp);
 
-        char* to[3];
-        if(split_command_line(resp,to,3) < 0){
+        char* to[4];
+        if(split_command_line(resp,to,4) < 0){
             fprintf(stderr,"errore nello split");
             exit(-1);
         }
@@ -183,8 +224,16 @@ int main(int argc, char* argv[]){
 
 
     }else if(strcmp(proto,"get") == 0){
+
+        if(argc != 5){
+            fprintf(stderr,"argomenti non validi");
+            exit(-1);
+        }
+
         remote_name = argv[3];
         local_file = argv[4];
+
+        int ret_val;
 
         if(parse_remote_name(remote_name) < 0){
             fprintf(stderr,"errore nome remoto non valido");
@@ -193,23 +242,27 @@ int main(int argc, char* argv[]){
 
         char getMsg[MAX_CONTROL_LINE];
         sprintf(getMsg, "GET %s\n",remote_name);
-        if(send_all(sc, getMsg,strlen(getMsg)) != strlen(getMsg)){
+        if(send_all(sc, getMsg,strlen(getMsg)) != (ssize_t)strlen(getMsg)){
             perror("errore nella send");
             exit(-1);
         }
 
         char respFound[MAX_CONTROL_LINE];
-        if(recv_control_message(sc, respFound) < 0){
-            perror("errore nella ricezione della risposta");
+        ret_val = conn_read_line(&cord_buf, respFound, MAX_CONTROL_LINE);
+        if(ret_val < 0){
+            fprintf(stderr,"errore nella ricezione del messaggio");
+            close(sc);
             exit(-1);
         }
 
         char* tokens[5];
         if(split_command_line(respFound, tokens,5) < 0){
+            close(sc);
             exit(-1);
         }
 
         if(strcmp(tokens[0],"FOUND") != 0){
+            close(sc);
             exit(-1);
         }
 
@@ -221,33 +274,48 @@ int main(int argc, char* argv[]){
             exit(-1);
         }
 
+        ConnBuf stor_buf;
+        connInit(&stor_buf, sock_stor);
 
         char downMsg[MAX_CONTROL_LINE];
         sprintf(downMsg,"DOWNLOAD %s\n",remote_name);
-        if(send_all(sock_stor,downMsg,strlen(downMsg)) != strlen(downMsg)){
+        if(send_all(sock_stor,downMsg,strlen(downMsg)) != (ssize_t)strlen(downMsg)){
             perror("errore nella send");
+            close(sock_stor);
             exit(-1);
         }
 
         char respDwn[MAX_CONTROL_LINE];
-        if(recv_control_message(sock_stor,respDwn) < 0){
-            perror("errore nella recv");
+        ret_val = conn_read_line(&stor_buf, respDwn, MAX_CONTROL_LINE);
+        if(ret_val < 0){
+            perror("errore nella recv del messaggio");
+            close(sock_stor);
             exit(-1);
         }
 
         char* tok[2];
         if(split_command_line(respDwn,tok,2) < 0){
+            fprintf(stderr, "errore nello split del messaggio");
+            close(sock_stor);
             exit(-1);
         }
 
         if(strcmp(tok[0],"DATA") != 0){
+            close(sock_stor);
             exit(-1);
         }
 
-        if(atoi(tok[1]) != size){
+        int ret_size = parse_integer(tok[1]);
+        if(ret_size < 0){
+            fprintf(stderr,"errore intero non valido");
+            close(sock_stor);
             exit(-1);
         }
-
+        if(ret_size != size){
+            fprintf(stderr,"errore: size ricevuta non valida");
+            close(sock_stor);
+            exit(-1);
+        }
 
         char fileName[BUFFER_SIZE];
         sprintf(fileName, "%s.part",local_file);
@@ -266,20 +334,20 @@ int main(int argc, char* argv[]){
                 quanti = size - got;
             }
 
-            int ret = recv(sock_stor, buf, quanti, 0);
-            if(ret <= 0 || ret != quanti) {
+            int ret = conn_read_rest(&stor_buf, buf, quanti);
+            if(ret <= 0) {
                 fclose(file);
                 remove(fileName);
                 exit(-1);
             }
 
-            if(fwrite(buf, 1, quanti, file) != (size_t)quanti){
+            if(fwrite(buf, 1, ret, file) != (size_t)ret){
                 fclose(file);
                 remove(fileName);
                 exit(-1);
             }
 
-            got+= quanti;
+            got+= ret;
         }
 
         fclose(file);
@@ -290,59 +358,83 @@ int main(int argc, char* argv[]){
         
         printf("FILE CREATO\n");
 
+        close(sock_stor);
+
     }else if(strcmp(proto,"list") == 0){
+
+        if(argc != 3){
+            fprintf(stderr,"argomenti non validi");
+            exit(-1);
+        }
+        int ret_val;
 
         char listMsg[MAX_CONTROL_LINE];
         sprintf(listMsg,"LIST\n");
-        if(send_all(sc, listMsg, strlen(listMsg)) != strlen(listMsg)){
+        if(send_all(sc, listMsg, strlen(listMsg)) != (ssize_t)strlen(listMsg)){
             perror("errore nella send");
             exit(-1);
         }
 
         char respList[MAX_CONTROL_LINE];
-        if(recv_control_message(sc, respList) < 0){
-            perror("errore nella recv");
+        ret_val = conn_read_line(&cord_buf, respList, MAX_CONTROL_LINE);
+        if(ret_val < 0){
+            perror("errore nella read del comando");
+            close(sc);
             exit(-1);
         }
         printf("%s\n", respList);
 
         char* tokens[2];
         if(split_command_line(respList,tokens,2) < 0){
+            close(sc);
             exit(-1);
         }
 
         if(strcmp(tokens[0],"FILES") != 0){
+            close(sc);
             exit(-1);
         }
 
-        int n_file = atoi(tokens[1]);
+        int n_file = parse_integer(tokens[1]);
+        if(n_file < 0){
+            close(sc);
+            exit(-1);
+        }
 
         while(n_file-- > 0){
             char msg[MAX_CONTROL_LINE];
-            if(recv_control_message(sc, msg) < 0){
-                perror("errore nella recv");
+            ret_val = conn_read_line(&cord_buf, msg, MAX_CONTROL_LINE);
+            if(ret_val < 0){
+                close(sc);
                 exit(-1);
             }
             printf("%s\n",msg);
         }
 
         char endmsg[MAX_CONTROL_LINE];
-        if(recv_control_message(sc, endmsg) < 0){
-            perror("errore nella recv");
+        ret_val = conn_read_line(&cord_buf, endmsg, MAX_CONTROL_LINE);
+        if(ret_val < 0){
+            close(sc);
             exit(-1);
         }
+        
         printf("%s\n",endmsg);
         char* toks[1];
         if(split_command_line(endmsg,toks,1) < 0){
+            close(sc);
             exit(-1);
         }
 
         if(strcmp(toks[0],"END") != 0){
+            close(sc);
             exit(-1);
         }
 
+        close(sc);
+
     }else{
         perror("Protocollo non identificato");
+        close(sc);
         exit(-1);
     }
 

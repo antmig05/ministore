@@ -254,7 +254,10 @@ int main(int argc, char* argv[]){
         fprintf(stderr,"num di argomenti o argomenti errati");
         exit(-1);
     }
-
+    if(strcmp(tokens[0],"REGISTERED") != 0){
+        fprintf(stderr,"ricevuto qualcosa di errato");
+        exit(-1);
+    }
     
     //parte di gestione dei client sequenziale...
 
