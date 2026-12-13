@@ -144,7 +144,6 @@ int main(int argc, char* argv[]){
             fprintf(stderr,"errore invalid port");
             exit(-1);
         }
-
         
         int sock_stor = storage_connection(storage_port);
         int ret_val;
